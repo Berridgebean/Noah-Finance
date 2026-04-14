@@ -1,0 +1,2714 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Noah's Finance</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #08080f;
+      --sidebar-bg: #0c0c15;
+      --card: #0f0f1a;
+      --card-border: #1a1a2e;
+      --card-hover: #141425;
+      --text: #f0f0f5;
+      --text-muted: #6b6b8a;
+      --income: #00c896;
+      --expense: #ff8c42;
+      --spending: #ff4d6d;
+      --taxable: #a855f7;
+      --savings: #2dd4bf;
+      --teal: #2dd4bf;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+      font-weight: 400;
+    }
+
+    body {
+      min-height: 100vh;
+    }
+
+    *::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    *::-webkit-scrollbar-track {
+      background: #0d0d16;
+    }
+
+    *::-webkit-scrollbar-thumb {
+      background: #2b2b40;
+      border-radius: 999px;
+    }
+
+    .layout {
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 220px;
+      background: var(--sidebar-bg);
+      border-right: 0.5px solid var(--card-border);
+      padding-top: 20px;
+      z-index: 10;
+    }
+
+    .logo {
+      color: var(--teal);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      padding: 0 20px 16px;
+      border-bottom: 0.5px solid var(--card-border);
+      margin-bottom: 14px;
+    }
+
+    .nav-item {
+      width: 100%;
+      border: none;
+      border-left: 2px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      text-align: left;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .nav-item svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    .nav-item:hover {
+      color: var(--text);
+      background: #111122;
+    }
+
+    .nav-item.active {
+      border-left-color: var(--teal);
+      background: var(--card-hover);
+      color: var(--text);
+    }
+
+    .main {
+      margin-left: 220px;
+      padding: 32px;
+      max-width: 1200px;
+      min-height: 100vh;
+    }
+
+    .page {
+      display: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .page.active {
+      display: block;
+      opacity: 1;
+    }
+
+    h1.page-title {
+      margin: 0 0 20px;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .card {
+      background: var(--card);
+      border: 0.5px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 24px;
+      transition: all 0.2s ease;
+    }
+
+    .card:hover {
+      background: var(--card-hover);
+    }
+
+    .dashboard-clickable {
+      cursor: pointer;
+      transition: filter 0.2s ease;
+    }
+
+    .dashboard-clickable:hover {
+      filter: brightness(1.04);
+    }
+
+    .grid-4 {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 500;
+      margin-bottom: 12px;
+    }
+
+    .stat-value {
+      font-size: 36px;
+      letter-spacing: -0.02em;
+      font-weight: 300;
+      line-height: 1;
+      margin-bottom: 10px;
+    }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .glow-income {
+      box-shadow: 0 0 28px rgba(0, 200, 150, 0.32);
+    }
+
+    .glow-expense {
+      box-shadow: 0 0 28px rgba(255, 140, 66, 0.31);
+    }
+
+    .glow-spending {
+      box-shadow: 0 0 28px rgba(255, 77, 109, 0.3);
+    }
+
+    .glow-savings {
+      box-shadow: 0 0 30px rgba(45, 212, 191, 0.33);
+    }
+
+    .glow-taxable {
+      box-shadow: 0 0 30px rgba(168, 85, 247, 0.34);
+    }
+
+    .split-60-40 {
+      margin-top: 16px;
+      display: grid;
+      gap: 16px;
+      grid-template-columns: 3fr 2fr;
+      align-items: start;
+    }
+
+    .chart-title {
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .bar-wrap {
+      height: 320px;
+    }
+
+    .bar-wrap-compact {
+      height: 130px;
+    }
+
+    .ring-box {
+      width: min(100%, 360px);
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    .ring-box canvas {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .legend {
+      margin-top: 16px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .legend-name {
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spending-toggle {
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .button-link {
+      border: none;
+      background: transparent;
+      color: var(--teal);
+      font-size: 13px;
+      cursor: pointer;
+      padding: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .button-link:hover {
+      opacity: 0.8;
+    }
+
+    .spending-breakdown {
+      margin-top: 12px;
+      overflow: hidden;
+      max-height: 0;
+      transition: max-height 0.2s ease;
+    }
+
+    .spending-breakdown.open {
+      max-height: 500px;
+    }
+
+    .breakdown-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      padding: 8px 0;
+      font-size: 13px;
+    }
+
+    .bar-bg {
+      width: 100%;
+      margin-top: 6px;
+      height: 4px;
+      border-radius: 999px;
+      background: #19192a;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--spending);
+    }
+
+    .savings-formula {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: baseline;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .money-income { color: var(--income); }
+    .money-expense { color: var(--expense); }
+    .money-spending { color: var(--spending); }
+    .money-savings { color: var(--savings); }
+    .money-taxable { color: var(--taxable); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: #0b0b15;
+      border: 0.5px solid var(--card-border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 14px;
+      transition: all 0.2s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: rgba(45, 212, 191, 0.8);
+      box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.2);
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .live-calc {
+      margin: 4px 0 10px;
+      font-size: 13px;
+      color: var(--income);
+    }
+
+    .btn {
+      border: 0.5px solid var(--card-border);
+      border-radius: 10px;
+      color: var(--text);
+      background: #131325;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn:hover {
+      background: #171731;
+    }
+
+    .btn-teal {
+      width: 100%;
+      font-size: 14px;
+      background: rgba(45, 212, 191, 0.2);
+      border-color: rgba(45, 212, 191, 0.55);
+      color: #d6fff7;
+    }
+
+    .btn-teal:hover {
+      background: rgba(45, 212, 191, 0.28);
+    }
+
+    .btn-danger {
+      background: rgba(255, 77, 109, 0.15);
+      border-color: rgba(255, 77, 109, 0.5);
+      color: #ffdbe2;
+    }
+
+    .section-title {
+      margin: 22px 0 10px;
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      border: 0.5px solid var(--card-border);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 800px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 0.5px solid var(--card-border);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--text-muted);
+      font-weight: 500;
+      background: #111122;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr.hoverable:hover {
+      background: #141425;
+    }
+
+    .badge {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 11px;
+      border: 0.5px solid transparent;
+    }
+
+    .badge-income {
+      color: #b7ffed;
+      border-color: rgba(0, 200, 150, 0.45);
+      background: rgba(0, 200, 150, 0.12);
+    }
+
+    .badge-expense {
+      color: #ffe3cf;
+      border-color: rgba(255, 140, 66, 0.45);
+      background: rgba(255, 140, 66, 0.12);
+    }
+
+    .badge-spending {
+      color: #ffd8e0;
+      border-color: rgba(255, 77, 109, 0.45);
+      background: rgba(255, 77, 109, 0.12);
+    }
+
+    .totals-3 {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+
+    .total-card .label {
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 500;
+    }
+
+    .total-card .value {
+      font-size: 32px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+    }
+
+    .month-row.active {
+      border-left: 2px solid var(--teal);
+      background: #141425;
+    }
+
+    .accordion-panel {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.2s ease;
+      background: #0d0d18;
+    }
+
+    .accordion-panel.open {
+      max-height: 900px;
+    }
+
+    .accordion-inner {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+    }
+
+    .overview-accordion-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .overview-breakdown-wrap {
+      height: 280px;
+    }
+
+    .note {
+      color: var(--text-muted);
+      font-style: italic;
+      font-size: 13px;
+      margin-top: 0;
+      margin-bottom: 16px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 14px 0 12px;
+    }
+
+    .tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+      padding: 6px 2px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s ease;
+    }
+
+    .tab.active {
+      color: var(--text);
+      border-bottom-color: var(--teal);
+    }
+
+    .manage-link {
+      margin-left: 8px;
+      color: var(--teal);
+      font-size: 12px;
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    .manage-panel {
+      margin-top: 8px;
+      border: 0.5px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px;
+      display: none;
+    }
+
+    .manage-panel.open {
+      display: block;
+    }
+
+    .cat-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      background: #141425;
+      border: 0.5px solid var(--card-border);
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 4px 8px;
+    }
+
+    .chip-x {
+      border: none;
+      background: none;
+      color: #ff9cb0;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .upload-zone {
+      display: block;
+      width: 100%;
+      border: 1px dashed #2a2a40;
+      border-radius: 14px;
+      background: #111123;
+      padding: 22px;
+      text-align: center;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-top: 16px;
+    }
+
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--teal);
+      color: var(--text);
+      background: #141426;
+    }
+
+    .file-grid {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .stack-section > * + * {
+      margin-top: 12px;
+    }
+
+    .file-card {
+      border: 0.5px solid var(--card-border);
+      border-radius: 12px;
+      background: var(--card);
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .thumb {
+      border: 0.5px solid var(--card-border);
+      border-radius: 10px;
+      height: 130px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #131325;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .pdf {
+      width: 42px;
+      height: 54px;
+      border: 0.5px solid #3a3a58;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .status {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 0.5px solid transparent;
+      display: inline-block;
+    }
+
+    .status.paid {
+      color: #c6ffe8;
+      border-color: rgba(0, 200, 150, 0.45);
+      background: rgba(0, 200, 150, 0.12);
+      box-shadow: 0 0 22px rgba(0, 200, 150, 0.3);
+    }
+
+    .status.pending {
+      color: #ffe5cd;
+      border-color: rgba(255, 140, 66, 0.45);
+      background: rgba(255, 140, 66, 0.12);
+      box-shadow: 0 0 22px rgba(255, 140, 66, 0.3);
+    }
+
+    .status.unpaid {
+      color: #ffd5de;
+      border-color: rgba(255, 77, 109, 0.45);
+      background: rgba(255, 77, 109, 0.12);
+      box-shadow: 0 0 22px rgba(255, 77, 109, 0.3);
+    }
+
+    .toast-wrap {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 99;
+    }
+
+    .toast {
+      background: #121223;
+      border: 0.5px solid var(--card-border);
+      border-left: 2px solid var(--teal);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 1100px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .split-60-40 { grid-template-columns: 1fr; }
+      .accordion-inner { grid-template-columns: 1fr; }
+      .totals-3 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 850px) {
+      .sidebar {
+        position: static;
+        width: 100%;
+      }
+      .main {
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo">Noah's Finance</div>
+      <div id="nav"></div>
+    </aside>
+
+    <main class="main">
+      <section class="page active" data-page="dashboard">
+        <h1 class="page-title">Dashboard</h1>
+        <div class="grid-4" id="dashboardStats"></div>
+        <div class="split-60-40">
+          <div class="card glow-expense dashboard-clickable" id="dashboardYearCard">
+            <p class="chart-title">Year at a glance</p>
+            <div class="bar-wrap"><canvas id="dashboardStackedBar"></canvas></div>
+          </div>
+          <div class="card glow-income dashboard-clickable" id="dashboardIncomeCard">
+            <p class="chart-title" style="color: var(--text);">Income</p>
+            <div class="ring-box"><canvas id="dashboardIncomeDonut"></canvas></div>
+            <div class="legend" id="dashboardIncomeLegend"></div>
+          </div>
+        </div>
+
+        <div class="card glow-spending" style="margin-top:16px;">
+          <div class="spending-toggle">
+            <div>
+              <div class="chart-title" style="margin:0 0 4px;color:var(--text);">Personal spending</div>
+              <div class="stat-value money-spending" id="dashboardSpendingTotal">£0.00</div>
+            </div>
+            <button class="button-link" id="toggleSpendingBreakdown">View breakdown ▾</button>
+          </div>
+          <div class="spending-breakdown" id="spendingBreakdown"></div>
+        </div>
+
+        <div class="card glow-savings" style="margin-top:16px;">
+          <div class="chart-title" style="margin-bottom:8px;color:var(--text);">Estimated savings</div>
+          <div class="savings-formula">
+            <span class="money-taxable" id="formulaTaxable">£0.00</span>
+            <span>−</span>
+            <span class="money-spending" id="formulaSpending">£0.00</span>
+            <span>=</span>
+            <strong class="money-savings" id="formulaSavings">£0.00</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="income">
+        <h1 class="page-title">Add Income</h1>
+        <div class="card">
+          <form id="incomeForm">
+            <div class="form-grid">
+              <div class="field">
+                <label>Tax year</label>
+                <select id="incomeTaxYear"></select>
+              </div>
+              <div class="field">
+                <label>Month</label>
+                <select id="incomeMonth"></select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Income source</label>
+              <select id="incomeSource"></select>
+            </div>
+            <div id="incomeDynamic"></div>
+            <button class="btn btn-teal" type="submit">Save entry</button>
+          </form>
+        </div>
+
+        <h2 class="section-title">This month's entries</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Description</th>
+                <th>Gross</th>
+                <th>Expenses</th>
+                <th>Taxable</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="incomeMonthTbody"></tbody>
+          </table>
+        </div>
+        <div class="totals-3">
+          <div class="card total-card glow-income">
+            <div class="label">Gross total</div>
+            <div class="value money-income" id="incomeMonthGrossTotal">£0.00</div>
+          </div>
+          <div class="card total-card glow-expense">
+            <div class="label">Expenses total</div>
+            <div class="value money-expense" id="incomeMonthExpenseTotal">£0.00</div>
+          </div>
+          <div class="card total-card glow-taxable">
+            <div class="label">Taxable total</div>
+            <div class="value money-taxable" id="incomeMonthTaxableTotal">£0.00</div>
+          </div>
+        </div>
+
+        <div class="card glow-income" style="margin-top:14px;">
+          <p class="chart-title" style="color:var(--text);">Income by source</p>
+          <div class="bar-wrap-compact"><canvas id="incomeSourceStackedBar"></canvas></div>
+          <div class="legend" id="incomeSourceLegend"></div>
+        </div>
+      </section>
+
+      <section class="page" data-page="overview">
+        <h1 class="page-title">Monthly Overview</h1>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th>Gross income</th>
+                <th>Expenses</th>
+                <th>Taxable income</th>
+                <th>Spending</th>
+                <th>Entries</th>
+              </tr>
+            </thead>
+            <tbody id="overviewTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="page" data-page="spending">
+        <h1 class="page-title">Personal Spending</h1>
+        <div class="note">Personal spending is not tax deductible — this is for your own financial awareness.</div>
+        <div class="card">
+          <form id="spendingForm">
+            <div class="form-grid">
+              <div class="field">
+                <label>Date</label>
+                <input type="date" id="spendingDate" required />
+              </div>
+              <div class="field">
+                <label>
+                  Category
+                  <button type="button" class="manage-link" id="toggleManageCategories">manage categories</button>
+                </label>
+                <select id="spendingCategory"></select>
+                <div class="manage-panel" id="categoryPanel">
+                  <div class="cat-list" id="categoryList"></div>
+                  <div style="display:flex;gap:8px;">
+                    <input id="newCategoryInput" type="text" placeholder="New category" />
+                    <button class="btn" type="button" id="addCategoryBtn">Add</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Description (optional)</label>
+                <input type="text" id="spendingDescription" />
+              </div>
+              <div class="field">
+                <label>Amount £</label>
+                <input type="number" id="spendingAmount" min="0" step="0.01" required />
+              </div>
+            </div>
+            <button class="btn btn-teal" type="submit">Save spending entry</button>
+          </form>
+        </div>
+
+        <div class="tabs" id="spendingTabs"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th>Amount</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="spendingTbody"></tbody>
+          </table>
+        </div>
+        <div class="card glow-spending" style="margin-top:12px;">
+          <div class="label" style="text-transform:uppercase;letter-spacing:.08em;font-size:12px;color:var(--text-muted);">Monthly total</div>
+          <div class="value money-spending" style="font-size:36px;font-weight:300;letter-spacing:-0.02em;" id="spendingMonthTotal">£0.00</div>
+        </div>
+
+        <div class="card" style="margin-top:12px;">
+          <div class="chart-title" style="color:var(--text);">Spending breakdown</div>
+          <div class="ring-box"><canvas id="spendingDonut"></canvas></div>
+          <div class="legend" id="spendingLegend"></div>
+        </div>
+
+        <div class="card stack-section" style="margin-top:14px;">
+          <h2 class="section-title" style="margin:0 0 16px;">Bank Statements</h2>
+          <label class="upload-zone" id="statementDropZone">
+            <input type="file" id="statementFileInput" accept=".pdf,image/png,image/jpeg" hidden />
+            Drop PDF or image here or click to upload
+          </label>
+          <div class="file-grid" id="statementGrid"></div>
+        </div>
+      </section>
+
+      <section class="page" data-page="invoices">
+        <h1 class="page-title">Invoices</h1>
+        <h2 class="section-title" style="margin:0 0 16px;">Upload invoices</h2>
+        <label class="upload-zone" id="invoiceDropZone">
+          <input type="file" id="invoiceFileInput" accept=".pdf,image/png,image/jpeg" hidden />
+          Drop PDF or image here or click to upload
+        </label>
+
+        <div class="card" style="margin-top:12px;display:none;" id="invoiceMetaCard">
+          <form id="invoiceMetaForm">
+            <div class="form-grid">
+              <div class="field">
+                <label>Invoice name</label>
+                <input type="text" id="invoiceName" required />
+              </div>
+              <div class="field">
+                <label>Client name</label>
+                <input type="text" id="invoiceClient" required />
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Amount £</label>
+                <input type="number" id="invoiceAmount" min="0" step="0.01" required />
+              </div>
+              <div class="field">
+                <label>Date</label>
+                <input type="date" id="invoiceDate" required />
+              </div>
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="invoiceStatus">
+                <option>Paid</option>
+                <option>Unpaid</option>
+                <option>Pending</option>
+              </select>
+            </div>
+            <button class="btn btn-teal" type="submit">Save invoice</button>
+          </form>
+        </div>
+
+        <div class="file-grid" id="invoiceGrid"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-wrap"><div class="toast" id="toast"></div></div>
+
+  <script>
+    const STORE_KEY = "noahs-finance-v2";
+    const PAYE_STORAGE_KEY = "paye_entries";
+    const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
+    const MONTHS_FULL = ["April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March"];
+    const INCOME_SOURCES = [
+      "Maths Tutoring",
+      "NoahFilms",
+      "BreathingFilms Projects",
+      "AdSense",
+      "On-Set Work",
+      "Other"
+    ];
+    const DEFAULT_CATEGORIES = ["Rent/bills", "Food", "Transport", "Eating out", "Entertainment", "Clothing", "Health", "Tech/equipment", "Travel", "Other"];
+
+    const NAV_ITEMS = [
+      { id: "dashboard", label: "Dashboard", icon: "<svg viewBox='0 0 24 24'><path d='M12 3l9 7v11h-6v-7H9v7H3V10z'/></svg>" },
+      { id: "income", label: "Income", icon: "<svg viewBox='0 0 24 24'><path d='M12 2a10 10 0 100 20 10 10 0 000-20zm1 5v4h4v2h-4v4h-2v-4H7v-2h4V7z'/></svg>" },
+      { id: "spending", label: "Spending", icon: "<svg viewBox='0 0 24 24'><path d='M3 7a3 3 0 013-3h12a3 3 0 013 3v10a3 3 0 01-3 3H6a3 3 0 01-3-3V7zm3 1a1 1 0 00-1 1v2h14V9a1 1 0 00-1-1H6zm13 7h-4a2 2 0 000 4h4v-4z'/></svg>" },
+      { id: "overview", label: "Monthly Overview", icon: "<svg viewBox='0 0 24 24'><path d='M7 2h2v2h6V2h2v2h3a2 2 0 012 2v14a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2h3zm13 8H4v10h16V10z'/></svg>" },
+      { id: "invoices", label: "Invoices", icon: "<svg viewBox='0 0 24 24'><path d='M6 2h9l5 5v15a2 2 0 01-2 2H6a2 2 0 01-2-2V4a2 2 0 012-2zm8 1.5V8h4.5'/></svg>" }
+    ];
+
+    const CHART_COLORS = ["#00c896", "#2dd4bf", "#22d3ee", "#a855f7", "#ff8c42", "#ff4d6d", "#7dd3fc", "#34d399", "#f472b6", "#f59e0b"];
+    const SOURCE_COLORS = {
+      "Maths Tutoring": "#3b82f6",
+      "NoahFilms": "#00c896",
+      "BreathingFilms Projects": "#a855f7",
+      "AdSense": "#f59e0b",
+      "On-Set Work": "#2dd4bf",
+      "Other": "#6b7280"
+    };
+    const SPENDING_CATEGORY_COLORS = {
+      "Rent/bills": "#ff4d6d",
+      "Food": "#ff6b6b",
+      "Transport": "#ff8c42",
+      "Eating out": "#ff5e78",
+      "Entertainment": "#e63950",
+      "Clothing": "#ff7043",
+      "Health": "#ff9a8b",
+      "Tech/equipment": "#c62a47",
+      "Travel": "#ff6040",
+      "Other": "#8b2030"
+    };
+    const categoryColorMap = {};
+
+    const state = {
+      ui: {
+        page: "dashboard",
+        taxYear: null,
+        incomeMonth: null,
+        payeTaxYear: null,
+        payeMonth: null,
+        spendingMonth: null,
+        openOverviewMonth: null,
+        showSpendingBreakdown: false,
+        showInvoicePayeRecords: false,
+        editingIncomeId: null,
+        editingIncomeDraft: null,
+        editingPayeId: null,
+        editingPayeDraft: null,
+        editingSpendingId: null,
+        editingSpendingDraft: null
+      },
+      data: {
+        incomeEntries: [],
+        payeEntries: [],
+        spendingEntries: [],
+        invoices: [],
+        statements: [],
+        categories: [...DEFAULT_CATEGORIES]
+      },
+      charts: {
+        dashboardBar: null,
+        dashboardIncomeDonut: null,
+        incomeSourceBar: null,
+        spendingDonut: null,
+        overviewDonuts: {},
+        overviewBreakdownBars: {}
+      },
+      pendingInvoiceFile: null,
+      pendingToastTimeout: null,
+      undoStack: [],
+      redoStack: []
+    };
+
+    const centerTextPlugin = {
+      id: "centerTextPlugin",
+      afterDraw(chart, args, opts) {
+        const text = opts && opts.text ? opts.text : "";
+        if (!text) return;
+        const { ctx, chartArea } = chart;
+        const x = (chartArea.left + chartArea.right) / 2;
+        const y = (chartArea.top + chartArea.bottom) / 2;
+        ctx.save();
+        ctx.fillStyle = "#f0f0f5";
+        ctx.font = "500 16px -apple-system, BlinkMacSystemFont, system-ui";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, x, y);
+        ctx.restore();
+      }
+    };
+    const barValueLabelsPlugin = {
+      id: "barValueLabelsPlugin",
+      afterDatasetsDraw(chart, args, opts) {
+        if (!opts || !opts.enabled) return;
+        const { ctx } = chart;
+        const dataset = chart.data.datasets[0];
+        if (!dataset) return;
+        const meta = chart.getDatasetMeta(0);
+        ctx.save();
+        ctx.fillStyle = "#f0f0f5";
+        ctx.font = "500 12px -apple-system, BlinkMacSystemFont, system-ui";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        meta.data.forEach((bar, i) => {
+          const value = Number(dataset.data[i] || 0);
+          ctx.fillText(formatCurrency(value), bar.x, bar.y - 6);
+        });
+        ctx.restore();
+      }
+    };
+    Chart.register(centerTextPlugin, barValueLabelsPlugin);
+
+    function formatCurrency(v) {
+      return `£${Number(v || 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function uid() {
+      return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    function ukTaxYearLabel(date = new Date()) {
+      const year = date.getFullYear();
+      const start = date.getMonth() >= 3 ? year : year - 1;
+      return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+    }
+
+    function taxYears() {
+      const current = Number(ukTaxYearLabel().slice(0, 4));
+      const list = [];
+      for (let y = current - 3; y <= current + 3; y += 1) {
+        list.push(`${y}-${String((y + 1) % 100).padStart(2, "0")}`);
+      }
+      return list;
+    }
+
+    function dateToTaxMonth(dateString) {
+      const d = new Date(`${dateString}T00:00:00`);
+      const month = d.getMonth();
+      const idx = month >= 3 ? month - 3 : month + 9;
+      return MONTHS_FULL[idx];
+    }
+
+    function save() {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state.data));
+    }
+
+    function savePayeEntries() {
+      localStorage.setItem(PAYE_STORAGE_KEY, JSON.stringify(state.data.payeEntries));
+    }
+
+    function normalizeIncomeSource(source) {
+      const sourceMap = {
+        "Maths tutoring": "Maths Tutoring",
+        "Maths Tutoring": "Maths Tutoring",
+        "Noah Films": "NoahFilms",
+        "NoahFilms": "NoahFilms",
+        "Breathing Films project": "BreathingFilms Projects",
+        "BreathingFilms Projects": "BreathingFilms Projects",
+        "Breathing Films AdSense": "AdSense",
+        "AdSense": "AdSense",
+        "On-set work": "On-Set Work",
+        "On-Set Work": "On-Set Work",
+        "Award / prize": "Other",
+        "Other (custom)": "Other",
+        "Other": "Other"
+      };
+      return sourceMap[source] || "Other";
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        let didMigrate = false;
+        state.data.incomeEntries = Array.isArray(parsed.incomeEntries) ? parsed.incomeEntries.map((entry) => {
+          const normalizedSource = normalizeIncomeSource(entry.source);
+          if (normalizedSource !== entry.source) didMigrate = true;
+          return { ...entry, source: normalizedSource };
+        }) : [];
+        state.data.spendingEntries = Array.isArray(parsed.spendingEntries) ? parsed.spendingEntries : [];
+        state.data.invoices = Array.isArray(parsed.invoices) ? parsed.invoices : [];
+        state.data.statements = Array.isArray(parsed.statements) ? parsed.statements : [];
+        state.data.categories = Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : [...DEFAULT_CATEGORIES];
+        const payeRaw = localStorage.getItem(PAYE_STORAGE_KEY);
+        if (payeRaw) {
+          const parsedPaye = JSON.parse(payeRaw);
+          state.data.payeEntries = Array.isArray(parsedPaye) ? parsedPaye : [];
+        } else if (Array.isArray(parsed.payeEntries)) {
+          state.data.payeEntries = parsed.payeEntries;
+          savePayeEntries();
+        } else {
+          state.data.payeEntries = [];
+        }
+        if (didMigrate) save();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function setLastAction(action) {
+      const normalizedAction = {
+        description: action.description || "action",
+        undo: action.undo || (() => {
+          if (action.kind === "add" && typeof action.remove === "function") action.remove();
+          if (action.kind === "delete" && typeof action.restore === "function") action.restore();
+          if (action.kind === "edit" && typeof action.revert === "function") action.revert();
+        }),
+        redo: action.redo || (() => {
+          if (action.kind === "add" && typeof action.restore === "function") action.restore();
+          if (action.kind === "delete" && typeof action.remove === "function") action.remove();
+          if (action.kind === "edit" && typeof action.apply === "function") action.apply();
+        })
+      };
+      state.undoStack.push(normalizedAction);
+      state.redoStack = [];
+    }
+
+    function showToast(text) {
+      const t = document.getElementById("toast");
+      t.textContent = text;
+      t.classList.add("show");
+      if (state.pendingToastTimeout) clearTimeout(state.pendingToastTimeout);
+      state.pendingToastTimeout = setTimeout(() => t.classList.remove("show"), 2500);
+    }
+
+    function undoLastAction() {
+      const action = state.undoStack.pop();
+      if (!action) return;
+      action.undo();
+      state.redoStack.push(action);
+      save();
+      savePayeEntries();
+      renderAll();
+      showToast(`Undone: ${action.description}`);
+    }
+
+    function redoLastAction() {
+      const action = state.redoStack.pop();
+      if (!action) return;
+      action.redo();
+      state.undoStack.push(action);
+      save();
+      savePayeEntries();
+      renderAll();
+      showToast(`Redone: ${action.description}`);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) {
+          redoLastAction();
+        } else {
+          undoLastAction();
+        }
+      }
+    });
+
+    function initUiDefaults() {
+      const d = new Date();
+      const monthIdx = d.getMonth() >= 3 ? d.getMonth() - 3 : d.getMonth() + 9;
+      state.ui.taxYear = ukTaxYearLabel(d);
+      state.ui.incomeMonth = MONTHS_FULL[monthIdx];
+      state.ui.payeTaxYear = state.ui.taxYear;
+      state.ui.payeMonth = state.ui.incomeMonth;
+      state.ui.spendingMonth = MONTHS_FULL[monthIdx];
+    }
+
+    function renderNav() {
+      const nav = document.getElementById("nav");
+      nav.innerHTML = NAV_ITEMS.map((item) => `
+        <button class="nav-item ${state.ui.page === item.id ? "active" : ""}" data-nav="${item.id}">
+          ${item.icon}<span>${item.label}</span>
+        </button>
+      `).join("");
+      nav.querySelectorAll("[data-nav]").forEach((b) => {
+        b.addEventListener("click", () => {
+          navigateToPage(b.dataset.nav);
+        });
+      });
+    }
+
+    function navigateToPage(pageId, openOverviewMonth = null) {
+      state.ui.page = pageId;
+      if (openOverviewMonth) {
+        state.ui.openOverviewMonth = openOverviewMonth;
+      } else if (pageId !== "overview") {
+        state.ui.openOverviewMonth = null;
+      }
+      document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.dataset.page === state.ui.page));
+      renderNav();
+      renderAll();
+    }
+
+    function monthlyIncomeEntries() {
+      return state.data.incomeEntries.filter((e) => e.taxYear === state.ui.taxYear && e.month === state.ui.incomeMonth);
+    }
+
+    function incomeByTaxYear() {
+      return state.data.incomeEntries.filter((e) => e.taxYear === state.ui.taxYear);
+    }
+
+    function spendingByTaxYear() {
+      return state.data.spendingEntries.filter((e) => e.taxYear === state.ui.taxYear);
+    }
+
+    function sumIncome(entries) {
+      return entries.reduce((acc, e) => {
+        acc.gross += Number(e.gross || 0);
+        acc.expenses += Number(e.expenses || 0);
+        acc.taxable += Number(e.taxable || 0);
+        return acc;
+      }, { gross: 0, expenses: 0, taxable: 0 });
+    }
+
+    function renderDashboard() {
+      const incomeAll = incomeByTaxYear();
+      const spendAll = spendingByTaxYear();
+      const totals = sumIncome(incomeAll);
+      const personalSpending = spendAll.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const savings = totals.taxable - personalSpending;
+
+      document.getElementById("dashboardStats").innerHTML = `
+        <div class="card glow-income dashboard-clickable" data-dashboard-nav="income">
+          <div class="stat-label">Total gross income</div>
+          <div class="stat-value money-income">${formatCurrency(totals.gross)}</div>
+          <div class="stat-sub">Tax year ${state.ui.taxYear}</div>
+        </div>
+        <div class="card glow-expense dashboard-clickable" data-dashboard-nav="income">
+          <div class="stat-label">Total expenses</div>
+          <div class="stat-value money-expense">${formatCurrency(totals.expenses)}</div>
+          <div class="stat-sub">Income-related costs</div>
+        </div>
+          <div class="card glow-taxable dashboard-clickable" data-dashboard-nav="income">
+          <div class="stat-label">Total taxable income</div>
+            <div class="stat-value money-taxable">${formatCurrency(totals.taxable)}</div>
+          <div class="stat-sub">After deductions</div>
+        </div>
+        <div class="card glow-spending dashboard-clickable" data-dashboard-nav="spending">
+          <div class="stat-label">Total personal spending</div>
+          <div class="stat-value money-spending">${formatCurrency(personalSpending)}</div>
+          <div class="stat-sub">Reference only</div>
+        </div>
+      `;
+      document.querySelectorAll("[data-dashboard-nav]").forEach((card) => {
+        card.addEventListener("click", () => navigateToPage(card.dataset.dashboardNav));
+      });
+
+      const yearCard = document.getElementById("dashboardYearCard");
+      if (yearCard) {
+        yearCard.onclick = () => navigateToPage("overview");
+      }
+      const incomeCard = document.getElementById("dashboardIncomeCard");
+      if (incomeCard) {
+        incomeCard.onclick = () => navigateToPage("income");
+      }
+
+      document.getElementById("dashboardSpendingTotal").textContent = formatCurrency(personalSpending);
+      document.getElementById("formulaTaxable").textContent = formatCurrency(totals.taxable);
+      document.getElementById("formulaSpending").textContent = formatCurrency(personalSpending);
+      document.getElementById("formulaSavings").textContent = formatCurrency(savings);
+
+      const spendByCategory = {};
+      spendAll.forEach((e) => {
+        spendByCategory[e.category] = (spendByCategory[e.category] || 0) + Number(e.amount || 0);
+      });
+      const totalSpend = Object.values(spendByCategory).reduce((a, b) => a + b, 0);
+      const breakdown = document.getElementById("spendingBreakdown");
+      const rows = Object.keys(spendByCategory).sort((a, b) => spendByCategory[b] - spendByCategory[a]).map((cat) => {
+        const amount = spendByCategory[cat];
+        const pct = totalSpend ? (amount / totalSpend) * 100 : 0;
+        const c = getSpendingCategoryColor(cat);
+        return `
+          <div class="breakdown-row">
+            <div>
+              <div class="legend-left">
+                <span class="dot" style="background:${c};"></span>
+                <span class="legend-name">${cat}</span>
+              </div>
+              <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${c};"></div></div>
+            </div>
+            <div>${formatCurrency(amount)}</div>
+          </div>
+        `;
+      }).join("");
+      breakdown.innerHTML = rows || "<div class='legend-name'>No spending yet.</div>";
+      breakdown.classList.toggle("open", state.ui.showSpendingBreakdown);
+
+      const btn = document.getElementById("toggleSpendingBreakdown");
+      btn.textContent = state.ui.showSpendingBreakdown ? "Hide breakdown ▴" : "View breakdown ▾";
+
+      renderDashboardBar(incomeAll, spendAll);
+      renderDashboardIncomeDonut(incomeAll);
+    }
+
+    function renderDashboardBar(incomeAll, spendAll) {
+      const grossArr = [];
+      const expArr = [];
+      const taxableArr = [];
+      const spendingArr = [];
+      MONTHS_FULL.forEach((month) => {
+        const inc = incomeAll.filter((e) => e.month === month);
+        const sp = spendAll.filter((e) => e.month === month);
+        const t = sumIncome(inc);
+        grossArr.push(t.gross);
+        expArr.push(t.expenses);
+        taxableArr.push(Math.max(t.taxable, 0));
+        spendingArr.push(sp.reduce((s, e) => s + Number(e.amount || 0), 0));
+      });
+
+      const el = document.getElementById("dashboardStackedBar");
+      if (state.charts.dashboardBar) state.charts.dashboardBar.destroy();
+      state.charts.dashboardBar = new Chart(el, {
+        type: "bar",
+        data: {
+          labels: MONTHS,
+          datasets: [
+            { label: "Taxable income", data: taxableArr, backgroundColor: "#a855f7", stack: "a", borderRadius: 6 },
+            { label: "Expenses", data: expArr, backgroundColor: "#ff8c42", stack: "a", borderRadius: 6 },
+            { label: "Personal spending", data: spendingArr, backgroundColor: "#ff4d6d", stack: "a", borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 600, easing: "easeOutCubic" },
+          onClick(event, elements) {
+            const clicked = elements && elements.length ? elements[0] : null;
+            if (clicked) {
+              if (event && event.native && typeof event.native.stopPropagation === "function") {
+                event.native.stopPropagation();
+              }
+              const month = MONTHS_FULL[clicked.index];
+              navigateToPage("overview", month);
+              return;
+            }
+            navigateToPage("overview");
+          },
+          scales: {
+            x: {
+              ticks: { color: "#8f90ae" },
+              stacked: true,
+              grid: { display: false }
+            },
+            y: {
+              ticks: { color: "#8f90ae", callback: (v) => `£${v}` },
+              stacked: true,
+              grid: { color: "rgba(180,190,220,0.12)" }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#131325",
+              borderColor: "#2a2a40",
+              borderWidth: 1,
+              titleColor: "#f0f0f5",
+              bodyColor: "#f0f0f5",
+              callbacks: {
+                label(ctx) { return `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`; },
+                afterBody(items) {
+                  const i = items[0].dataIndex;
+                  return [`Gross income: ${formatCurrency(grossArr[i])}`];
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function donutConfig(labels, values, centerText, colorResolver = getCategoryColor) {
+      return {
+        type: "doughnut",
+        data: {
+          labels: labels.length ? labels : ["No data"],
+          datasets: [{
+            data: values.length ? values : [1],
+            backgroundColor: (labels.length ? labels : ["No data"]).map((l, i) => labels.length ? colorResolver(l, i) : "#25253b"),
+            borderColor: "#0f0f1a",
+            borderWidth: 1
+          }]
+        },
+        options: {
+          cutout: "75%",
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 650, easing: "easeOutCubic" },
+          plugins: {
+            centerTextPlugin: { text: centerText },
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#131325",
+              borderColor: "#2a2a40",
+              borderWidth: 1,
+              titleColor: "#f0f0f5",
+              bodyColor: "#f0f0f5",
+              callbacks: { label(ctx) { return `${ctx.label}: ${formatCurrency(ctx.parsed)}`; } }
+            }
+          }
+        }
+      };
+    }
+
+    function renderLegend(targetId, labels, values, colorResolver = getCategoryColor) {
+      const el = document.getElementById(targetId);
+      const html = labels.map((label, i) => `
+        <div class="legend-row">
+          <div class="legend-left">
+            <span class="dot" style="background:${colorResolver(label, i)};"></span>
+            <span class="legend-name">${label}</span>
+          </div>
+          <strong>${formatCurrency(values[i])}</strong>
+        </div>
+      `).join("");
+      el.innerHTML = html || "<div class='legend-name'>No data yet.</div>";
+    }
+
+    function renderDashboardIncomeDonut(incomeEntries) {
+      const map = {};
+      incomeEntries.forEach((e) => { map[e.source] = (map[e.source] || 0) + Number(e.taxable || 0); });
+      const labels = Object.keys(map);
+      const values = labels.map((k) => map[k]);
+      const total = values.reduce((a, b) => a + b, 0);
+      if (state.charts.dashboardIncomeDonut) state.charts.dashboardIncomeDonut.destroy();
+      state.charts.dashboardIncomeDonut = new Chart(
+        document.getElementById("dashboardIncomeDonut"),
+        donutConfig(labels, values, formatCurrency(total), getSourceColor)
+      );
+      renderLegend("dashboardIncomeLegend", labels, values, getSourceColor);
+    }
+
+    function getSourceColor(name) {
+      return SOURCE_COLORS[name] || SOURCE_COLORS.Other;
+    }
+
+    function getSpendingCategoryColor(name, fallbackIndex) {
+      return SPENDING_CATEGORY_COLORS[name] || getCategoryColor(name, fallbackIndex);
+    }
+
+    function getCategoryColor(name, fallbackIndex) {
+      if (!categoryColorMap[name]) {
+        const idx = typeof fallbackIndex === "number" ? fallbackIndex : Object.keys(categoryColorMap).length;
+        categoryColorMap[name] = CHART_COLORS[idx % CHART_COLORS.length];
+      }
+      return categoryColorMap[name];
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = (hex || "").replace("#", "");
+      const full = clean.length === 3 ? clean.split("").map((c) => `${c}${c}`).join("") : clean;
+      const int = parseInt(full, 16);
+      const r = (int >> 16) & 255;
+      const g = (int >> 8) & 255;
+      const b = int & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function renderIncomeForm() {
+      const ty = document.getElementById("incomeTaxYear");
+      ty.innerHTML = taxYears().map((t) => `<option value="${t}">${t}</option>`).join("");
+      ty.value = state.ui.taxYear;
+      ty.onchange = () => { state.ui.taxYear = ty.value; renderAll(); };
+
+      const m = document.getElementById("incomeMonth");
+      m.innerHTML = MONTHS_FULL.map((v) => `<option value="${v}">${v}</option>`).join("");
+      m.value = state.ui.incomeMonth;
+      m.onchange = () => { state.ui.incomeMonth = m.value; renderIncomePage(); };
+
+      const s = document.getElementById("incomeSource");
+      s.innerHTML = "<option value=''>Select source</option>" + INCOME_SOURCES.map((src) => `<option>${src}</option>`).join("");
+      s.onchange = renderIncomeDynamicFields;
+    }
+
+    function liveCalcField(text, color = "var(--income)") {
+      return `<div class="live-calc" style="color:${color};" id="incomeLiveCalc">${text}</div>`;
+    }
+
+    function renderIncomeDynamicFields() {
+      const source = document.getElementById("incomeSource").value;
+      const root = document.getElementById("incomeDynamic");
+      if (!source) { root.innerHTML = ""; return; }
+
+      const notes = `
+        <div class="field">
+          <label>Notes (optional)</label>
+          <textarea id="incNotes"></textarea>
+        </div>
+      `;
+
+      if (source === "Maths Tutoring") {
+        root.innerHTML = `
+          <div class="field"><label>Monthly earnings £</label><input id="incTutoring" type="number" min="0" step="0.01" required /></div>
+          ${notes}
+        `;
+      } else if (source === "NoahFilms") {
+        root.innerHTML = `
+          <div class="field"><label>Project name</label><input id="incProjectName" type="text" required /></div>
+          <div class="form-grid">
+            <div class="field"><label>Gross budget £</label><input id="incGross" type="number" min="0" step="0.01" required /></div>
+            <div class="field"><label>Project expenses £</label><input id="incExp" type="number" min="0" step="0.01" required /></div>
+          </div>
+          ${liveCalcField("Net income: £0.00")}
+        `;
+        bindIncomeLive(() => setLiveCalc(`Net income: ${formatCurrency((num("incGross") - num("incExp")))}`, "var(--income)"), ["incGross", "incExp"]);
+      } else if (source === "BreathingFilms Projects") {
+        root.innerHTML = `
+          <div class="field"><label>Project name</label><input id="incProjectName" type="text" required /></div>
+          <div class="form-grid">
+            <div class="field"><label>Gross project income £</label><input id="incGross" type="number" min="0" step="0.01" required /></div>
+            <div class="field"><label>Project expenses £</label><input id="incExp" type="number" min="0" step="0.01" required /></div>
+          </div>
+          ${liveCalcField("Your 50% share: £0.00", "var(--teal)")}
+        `;
+        bindIncomeLive(() => setLiveCalc(`Your 50% share: ${formatCurrency((num("incGross") - num("incExp")) / 2)}`, "var(--teal)"), ["incGross", "incExp"]);
+      } else if (source === "AdSense") {
+        root.innerHTML = `
+          <div class="field"><label>Total AdSense income £</label><input id="incGross" type="number" min="0" step="0.01" required /></div>
+          ${liveCalcField("Your 50% share: £0.00", "var(--teal)")}
+        `;
+        bindIncomeLive(() => setLiveCalc(`Your 50% share: ${formatCurrency(num("incGross") / 2)}`, "var(--teal)"), ["incGross"]);
+      } else if (source === "On-Set Work") {
+        root.innerHTML = `
+          <div class="field"><label>Client/production name</label><input id="incClient" type="text" required /></div>
+          <div class="form-grid">
+            <div class="field"><label>Days worked</label><input id="incDays" type="number" min="0" step="1" required /></div>
+            <div class="field"><label>Day rate £</label><input id="incRate" type="number" min="0" step="0.01" required /></div>
+          </div>
+          ${liveCalcField("Total: £0.00")}
+        `;
+        bindIncomeLive(() => setLiveCalc(`Total: ${formatCurrency(num("incDays") * num("incRate"))}`, "var(--income)"), ["incDays", "incRate"]);
+      } else if (source === "Other") {
+        root.innerHTML = `
+          <div class="field"><label>Source name</label><input id="incSourceName" type="text" required /></div>
+          <div class="form-grid">
+            <div class="field"><label>Gross income £</label><input id="incGross" type="number" min="0" step="0.01" required /></div>
+            <div class="field"><label>Expenses £ (optional)</label><input id="incExp" type="number" min="0" step="0.01" /></div>
+          </div>
+          ${liveCalcField("Net income: £0.00")}
+        `;
+        bindIncomeLive(() => setLiveCalc(`Net income: ${formatCurrency(num("incGross") - num("incExp"))}`, "var(--income)"), ["incGross", "incExp"]);
+      }
+    }
+
+    function num(id) {
+      const el = document.getElementById(id);
+      return Number(el && el.value ? el.value : 0);
+    }
+
+    function setLiveCalc(text, color) {
+      const el = document.getElementById("incomeLiveCalc");
+      if (!el) return;
+      el.textContent = text;
+      el.style.color = color;
+    }
+
+    function bindIncomeLive(fn, ids) {
+      ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener("input", fn);
+      });
+      fn();
+    }
+
+    function setupIncomeSubmit() {
+      document.getElementById("incomeForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const source = document.getElementById("incomeSource").value;
+        if (!source) return;
+        let description = "";
+        let gross = 0;
+        let expenses = 0;
+        let taxable = 0;
+        let notes = "";
+        if (source === "Maths Tutoring") {
+          gross = num("incTutoring");
+          taxable = gross;
+          notes = val("incNotes");
+          description = notes || "Maths Tutoring";
+        } else if (source === "NoahFilms") {
+          description = val("incProjectName");
+          gross = num("incGross");
+          expenses = num("incExp");
+          taxable = gross - expenses;
+        } else if (source === "BreathingFilms Projects") {
+          description = val("incProjectName");
+          gross = num("incGross");
+          expenses = num("incExp");
+          taxable = (gross - expenses) / 2;
+        } else if (source === "AdSense") {
+          gross = num("incGross");
+          taxable = gross / 2;
+          description = "AdSense 50% share";
+        } else if (source === "On-Set Work") {
+          const client = val("incClient");
+          const days = num("incDays");
+          const rate = num("incRate");
+          gross = days * rate;
+          taxable = gross;
+          description = `${client} (${days} days)`;
+        } else if (source === "Other") {
+          description = val("incSourceName");
+          gross = num("incGross");
+          expenses = num("incExp");
+          taxable = gross - expenses;
+        }
+
+        const entry = {
+          id: uid(),
+          taxYear: state.ui.taxYear,
+          month: state.ui.incomeMonth,
+          source,
+          description,
+          gross,
+          expenses,
+          taxable,
+          notes
+        };
+        state.data.incomeEntries.push(entry);
+        setLastAction({
+          kind: "add",
+          description: "income entry added",
+          remove() { state.data.incomeEntries = state.data.incomeEntries.filter((x) => x.id !== entry.id); },
+          restore() {
+            if (!state.data.incomeEntries.some((x) => x.id === entry.id)) state.data.incomeEntries.push(entry);
+          }
+        });
+        save();
+        e.target.reset();
+        document.getElementById("incomeDynamic").innerHTML = "";
+        renderAll();
+        showToast("Saved income entry");
+      });
+    }
+
+    function setupPayeSubmit() {
+      document.getElementById("payeForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const entry = {
+          id: uid(),
+          taxYear: val("payeTaxYear"),
+          month: val("payeMonth"),
+          employer: val("payeEmployer"),
+          gross: Number(document.getElementById("payeGross").value || 0),
+          taxDeducted: Number(document.getElementById("payeTaxDeducted").value || 0),
+          niDeducted: Number(document.getElementById("payeNiDeducted").value || 0)
+        };
+        state.data.payeEntries.push(entry);
+        setLastAction({
+          kind: "add",
+          description: "PAYE entry added",
+          remove() { state.data.payeEntries = state.data.payeEntries.filter((x) => x.id !== entry.id); },
+          restore() {
+            if (!state.data.payeEntries.some((x) => x.id === entry.id)) state.data.payeEntries.push(entry);
+          }
+        });
+        savePayeEntries();
+        e.target.reset();
+        document.getElementById("payeTaxYear").value = state.ui.payeTaxYear;
+        document.getElementById("payeMonth").value = state.ui.payeMonth;
+        renderPayeEntriesTable();
+        showToast("Saved PAYE entry");
+      });
+    }
+
+    function startPayeEdit(entry) {
+      state.ui.editingPayeId = entry.id;
+      state.ui.editingPayeDraft = { ...entry };
+      renderPayeEntriesTable();
+    }
+
+    function cancelPayeEdit() {
+      state.ui.editingPayeId = null;
+      state.ui.editingPayeDraft = null;
+      renderPayeEntriesTable();
+    }
+
+    function savePayeEdit() {
+      const id = state.ui.editingPayeId;
+      const idx = state.data.payeEntries.findIndex((e) => e.id === id);
+      if (idx < 0) return;
+      const oldVal = { ...state.data.payeEntries[idx] };
+      const newVal = { ...state.ui.editingPayeDraft };
+      state.data.payeEntries[idx] = newVal;
+      setLastAction({
+        kind: "edit",
+        description: "PAYE entry edited",
+        revert() {
+          const j = state.data.payeEntries.findIndex((x) => x.id === id);
+          if (j >= 0) state.data.payeEntries[j] = oldVal;
+        },
+        apply() {
+          const j = state.data.payeEntries.findIndex((x) => x.id === id);
+          if (j >= 0) state.data.payeEntries[j] = newVal;
+        }
+      });
+      savePayeEntries();
+      state.ui.editingPayeId = null;
+      state.ui.editingPayeDraft = null;
+      renderPayeEntriesTable();
+      showToast("Updated PAYE entry");
+    }
+
+    function deletePayeEntry(entry) {
+      state.data.payeEntries = state.data.payeEntries.filter((e) => e.id !== entry.id);
+      setLastAction({
+        kind: "delete",
+        description: "PAYE entry deleted",
+        restore() {
+          if (!state.data.payeEntries.some((x) => x.id === entry.id)) state.data.payeEntries.push(entry);
+        },
+        remove() { state.data.payeEntries = state.data.payeEntries.filter((x) => x.id !== entry.id); }
+      });
+      savePayeEntries();
+      renderPayeEntriesTable();
+      showToast("Deleted PAYE entry");
+    }
+
+    function renderPayeEntriesTable() {
+      const tbody = document.getElementById("payeTbody");
+      if (!tbody) return;
+      const rows = [...state.data.payeEntries].sort((a, b) => {
+        if (a.taxYear !== b.taxYear) return b.taxYear.localeCompare(a.taxYear);
+        return MONTHS_FULL.indexOf(a.month) - MONTHS_FULL.indexOf(b.month);
+      });
+      tbody.innerHTML = rows.length ? rows.map((entry) => {
+        const editing = state.ui.editingPayeId === entry.id;
+        if (editing) {
+          const d = state.ui.editingPayeDraft;
+          return `
+            <tr>
+              <td><select data-paye-edit="taxYear">${taxYears().map((t) => `<option ${d.taxYear === t ? "selected" : ""}>${t}</option>`).join("")}</select></td>
+              <td><select data-paye-edit="month">${MONTHS_FULL.map((m) => `<option ${d.month === m ? "selected" : ""}>${m}</option>`).join("")}</select></td>
+              <td><input data-paye-edit="employer" value="${escapeHtml(d.employer)}" /></td>
+              <td><input data-paye-edit="gross" type="number" step="0.01" value="${Number(d.gross)}" /></td>
+              <td><input data-paye-edit="taxDeducted" type="number" step="0.01" value="${Number(d.taxDeducted)}" /></td>
+              <td><input data-paye-edit="niDeducted" type="number" step="0.01" value="${Number(d.niDeducted)}" /></td>
+              <td>
+                <button class="btn" data-paye-save type="button">Save</button>
+                <button class="btn btn-danger" data-paye-cancel type="button">Cancel</button>
+              </td>
+            </tr>
+          `;
+        }
+        return `
+          <tr>
+            <td>${entry.taxYear}</td>
+            <td>${entry.month}</td>
+            <td>${escapeHtml(entry.employer)}</td>
+            <td class="money-income">${formatCurrency(entry.gross)}</td>
+            <td class="money-expense">${formatCurrency(entry.taxDeducted)}</td>
+            <td class="money-expense">${formatCurrency(entry.niDeducted)}</td>
+            <td>
+              <button class="btn" data-paye-edit-row="${entry.id}" type="button">Edit</button>
+              <button class="btn btn-danger" data-paye-del-row="${entry.id}" type="button">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join("") : "<tr><td colspan='7' style='color:var(--text-muted);'>No PAYE entries logged yet.</td></tr>";
+
+      tbody.querySelectorAll("[data-paye-edit-row]").forEach((btn) => {
+        const entry = state.data.payeEntries.find((e) => e.id === btn.dataset.payeEditRow);
+        btn.onclick = () => startPayeEdit(entry);
+      });
+      tbody.querySelectorAll("[data-paye-del-row]").forEach((btn) => {
+        const entry = state.data.payeEntries.find((e) => e.id === btn.dataset.payeDelRow);
+        btn.onclick = () => deletePayeEntry(entry);
+      });
+      const saveBtn = tbody.querySelector("[data-paye-save]");
+      if (saveBtn) {
+        tbody.querySelectorAll("[data-paye-edit]").forEach((input) => {
+          input.oninput = () => {
+            const k = input.dataset.payeEdit;
+            state.ui.editingPayeDraft[k] = ["gross", "taxDeducted", "niDeducted"].includes(k) ? Number(input.value || 0) : input.value;
+          };
+          input.onchange = input.oninput;
+        });
+        saveBtn.onclick = savePayeEdit;
+        tbody.querySelector("[data-paye-cancel]").onclick = cancelPayeEdit;
+      }
+    }
+
+    function val(id) {
+      const el = document.getElementById(id);
+      return el ? el.value.trim() : "";
+    }
+
+    function sourceBadge(source) {
+      const sourceColor = getSourceColor(source);
+      return `<span class="badge" style="color:${sourceColor};border-color:${hexToRgba(sourceColor, 0.52)};background:${hexToRgba(sourceColor, 0.14)};">${source}</span>`;
+    }
+
+    function startIncomeEdit(entry) {
+      state.ui.editingIncomeId = entry.id;
+      state.ui.editingIncomeDraft = { ...entry };
+      renderAll();
+    }
+
+    function cancelIncomeEdit() {
+      state.ui.editingIncomeId = null;
+      state.ui.editingIncomeDraft = null;
+      renderAll();
+    }
+
+    function saveIncomeEdit() {
+      const id = state.ui.editingIncomeId;
+      const idx = state.data.incomeEntries.findIndex((e) => e.id === id);
+      if (idx < 0) return;
+      const oldVal = { ...state.data.incomeEntries[idx] };
+      const newVal = { ...state.ui.editingIncomeDraft };
+      state.data.incomeEntries[idx] = newVal;
+      setLastAction({
+        kind: "edit",
+        description: "income entry edited",
+        revert() {
+          const j = state.data.incomeEntries.findIndex((x) => x.id === id);
+          if (j >= 0) state.data.incomeEntries[j] = oldVal;
+        },
+        apply() {
+          const j = state.data.incomeEntries.findIndex((x) => x.id === id);
+          if (j >= 0) state.data.incomeEntries[j] = newVal;
+        }
+      });
+      save();
+      state.ui.editingIncomeId = null;
+      state.ui.editingIncomeDraft = null;
+      renderAll();
+      showToast("Updated income entry");
+    }
+
+    function deleteIncomeEntry(entry) {
+      state.data.incomeEntries = state.data.incomeEntries.filter((e) => e.id !== entry.id);
+      setLastAction({
+        kind: "delete",
+        description: "income entry deleted",
+        restore() {
+          if (!state.data.incomeEntries.some((x) => x.id === entry.id)) state.data.incomeEntries.push(entry);
+        },
+        remove() { state.data.incomeEntries = state.data.incomeEntries.filter((x) => x.id !== entry.id); }
+      });
+      save();
+      renderAll();
+      showToast("Deleted income entry");
+    }
+
+    function renderIncomeRows(entries, targetId) {
+      const tbody = document.getElementById(targetId);
+      tbody.innerHTML = entries.length ? entries.map((entry) => {
+        const edit = state.ui.editingIncomeId === entry.id;
+        if (edit) {
+          const d = state.ui.editingIncomeDraft;
+          return `
+            <tr>
+              <td>${sourceBadge(d.source)}</td>
+              <td><input data-edit-income="description" value="${escapeHtml(d.description)}" /></td>
+              <td><input data-edit-income="gross" type="number" step="0.01" value="${Number(d.gross)}" /></td>
+              <td><input data-edit-income="expenses" type="number" step="0.01" value="${Number(d.expenses)}" /></td>
+              <td><input data-edit-income="taxable" type="number" step="0.01" value="${Number(d.taxable)}" /></td>
+              <td>
+                <button class="btn" data-income-save>Edit Save</button>
+                <button class="btn btn-danger" data-income-cancel>Cancel</button>
+              </td>
+            </tr>
+          `;
+        }
+        return `
+          <tr>
+            <td>${sourceBadge(entry.source)}</td>
+            <td>${escapeHtml(entry.description || "-")}</td>
+            <td class="money-income">${formatCurrency(entry.gross)}</td>
+            <td class="money-expense">${formatCurrency(entry.expenses)}</td>
+            <td class="money-taxable">${formatCurrency(entry.taxable)}</td>
+            <td>
+              <button class="btn" data-income-edit="${entry.id}">Edit</button>
+              <button class="btn btn-danger" data-income-delete="${entry.id}">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join("") : "<tr><td colspan='6' style='color:var(--text-muted);'>No entries for this month.</td></tr>";
+
+      tbody.querySelectorAll("[data-income-edit]").forEach((b) => {
+        const entry = state.data.incomeEntries.find((e) => e.id === b.dataset.incomeEdit);
+        b.onclick = () => startIncomeEdit(entry);
+      });
+      tbody.querySelectorAll("[data-income-delete]").forEach((b) => {
+        const entry = state.data.incomeEntries.find((e) => e.id === b.dataset.incomeDelete);
+        b.onclick = () => deleteIncomeEntry(entry);
+      });
+      const saveBtn = tbody.querySelector("[data-income-save]");
+      if (saveBtn) {
+        tbody.querySelectorAll("[data-edit-income]").forEach((input) => {
+          input.addEventListener("input", () => {
+            const k = input.dataset.editIncome;
+            state.ui.editingIncomeDraft[k] = ["gross", "expenses", "taxable"].includes(k) ? Number(input.value || 0) : input.value;
+          });
+        });
+        saveBtn.onclick = saveIncomeEdit;
+        tbody.querySelector("[data-income-cancel]").onclick = cancelIncomeEdit;
+      }
+    }
+
+    function renderIncomePage() {
+      const entries = monthlyIncomeEntries();
+      renderIncomeRows(entries, "incomeMonthTbody");
+      const totals = sumIncome(entries);
+      document.getElementById("incomeMonthGrossTotal").textContent = formatCurrency(totals.gross);
+      document.getElementById("incomeMonthExpenseTotal").textContent = formatCurrency(totals.expenses);
+      document.getElementById("incomeMonthTaxableTotal").textContent = formatCurrency(totals.taxable);
+      renderIncomeSourceBarForTaxYear();
+    }
+
+    function renderIncomeSourceBarForTaxYear() {
+      const entries = incomeByTaxYear();
+      const bySource = {};
+      entries.forEach((e) => {
+        bySource[e.source] = (bySource[e.source] || 0) + Number(e.taxable || 0);
+      });
+      const labels = Object.keys(bySource).sort((a, b) => bySource[b] - bySource[a]);
+      const values = labels.map((k) => bySource[k]);
+
+      const roundedEdge = 8;
+      const datasets = labels.map((source, i) => {
+        const isFirst = i === 0;
+        const isLast = i === labels.length - 1;
+        const radius = labels.length === 1
+          ? { topLeft: roundedEdge, bottomLeft: roundedEdge, topRight: roundedEdge, bottomRight: roundedEdge }
+          : isFirst
+            ? { topLeft: roundedEdge, bottomLeft: roundedEdge, topRight: 0, bottomRight: 0 }
+            : isLast
+              ? { topLeft: 0, bottomLeft: 0, topRight: roundedEdge, bottomRight: roundedEdge }
+              : 0;
+        return {
+          label: source,
+          data: [values[i]],
+          backgroundColor: getSourceColor(source),
+          stack: "incomeBySource",
+          borderRadius: radius,
+          borderSkipped: false
+        };
+      });
+
+      if (state.charts.incomeSourceBar) state.charts.incomeSourceBar.destroy();
+      state.charts.incomeSourceBar = new Chart(document.getElementById("incomeSourceStackedBar"), {
+        type: "bar",
+        data: {
+          labels: ["Tax year"],
+          datasets: datasets.length ? datasets : [{
+            label: "No income yet",
+            data: [1],
+            backgroundColor: "#25253b",
+            stack: "incomeBySource",
+            borderRadius: 8,
+            borderSkipped: false
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 650, easing: "easeOutCubic" },
+          scales: {
+            x: {
+              stacked: true,
+              ticks: { color: "#8f90ae", callback: (v) => `£${v}` },
+              grid: { color: "rgba(180,190,220,0.12)" }
+            },
+            y: {
+              stacked: true,
+              ticks: { color: "#8f90ae" },
+              grid: { display: false }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#131325",
+              borderColor: "#2a2a40",
+              borderWidth: 1,
+              titleColor: "#f0f0f5",
+              bodyColor: "#f0f0f5",
+              callbacks: {
+                label(ctx) {
+                  return `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.x)}`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      renderLegend("incomeSourceLegend", labels, values, getSourceColor);
+    }
+
+    function renderOverview() {
+      const tbody = document.getElementById("overviewTbody");
+      const list = incomeByTaxYear();
+      const spendingList = spendingByTaxYear();
+      const rows = MONTHS_FULL.map((month) => {
+        const entries = list.filter((e) => e.month === month);
+        const totals = sumIncome(entries);
+        const spendingTotal = spendingList
+          .filter((e) => e.month === month)
+          .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+        return { month, entries, totals, spendingTotal };
+      });
+
+      tbody.innerHTML = rows.map((row) => {
+        const open = state.ui.openOverviewMonth === row.month;
+        const activeClass = open ? "active" : "";
+        return `
+          <tr class="hoverable month-row ${activeClass}" data-overview-row="${row.month}">
+            <td>${row.month}</td>
+            <td class="money-income">${formatCurrency(row.totals.gross)}</td>
+            <td class="money-expense">${formatCurrency(row.totals.expenses)}</td>
+            <td class="money-taxable">${formatCurrency(row.totals.taxable)}</td>
+            <td class="money-spending">${formatCurrency(row.spendingTotal)}</td>
+            <td>${row.entries.length}</td>
+          </tr>
+          <tr>
+            <td colspan="6" style="padding:0;border-bottom:0;">
+              <div class="accordion-panel ${open ? "open" : ""}" id="overview-panel-${row.month.replace(/\s/g, "")}">
+                <div class="accordion-inner overview-accordion-grid">
+                  <div class="card">
+                    <div class="chart-title" style="color:var(--text);">${row.month} source split</div>
+                    <div class="ring-box"><canvas id="overview-donut-${row.month.replace(/\s/g, "")}"></canvas></div>
+                    <div class="legend" id="overview-legend-${row.month.replace(/\s/g, "")}"></div>
+                  </div>
+                  <div class="card">
+                    <div class="chart-title" style="color:var(--text);">Monthly breakdown</div>
+                    <div class="overview-breakdown-wrap"><canvas id="overview-breakdown-${row.month.replace(/\s/g, "")}"></canvas></div>
+                  </div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.querySelectorAll("[data-overview-row]").forEach((tr) => {
+        tr.onclick = () => {
+          const month = tr.dataset.overviewRow;
+          state.ui.openOverviewMonth = state.ui.openOverviewMonth === month ? null : month;
+          renderOverview();
+        };
+      });
+
+      rows.forEach((row) => {
+        const key = row.month.replace(/\s/g, "");
+        const map = {};
+        row.entries.forEach((e) => { map[e.source] = (map[e.source] || 0) + Number(e.taxable || 0); });
+        const labels = Object.keys(map);
+        const values = labels.map((k) => map[k]);
+        const total = values.reduce((a, b) => a + b, 0);
+        const cEl = document.getElementById(`overview-donut-${key}`);
+        if (!cEl) return;
+        if (state.charts.overviewDonuts[key]) state.charts.overviewDonuts[key].destroy();
+        state.charts.overviewDonuts[key] = new Chart(cEl, donutConfig(labels, values, formatCurrency(total), getSourceColor));
+        renderLegend(`overview-legend-${key}`, labels, values, getSourceColor);
+
+        const breakdownEl = document.getElementById(`overview-breakdown-${key}`);
+        if (!breakdownEl) return;
+        const netIncome = Number(row.totals.taxable || 0);
+        const personalSpending = Number(row.spendingTotal || 0);
+        const saved = netIncome - personalSpending;
+        if (state.charts.overviewBreakdownBars[key]) state.charts.overviewBreakdownBars[key].destroy();
+        state.charts.overviewBreakdownBars[key] = new Chart(breakdownEl, {
+          type: "bar",
+          data: {
+            labels: ["Net Income", "Personal Spending", "Saved"],
+            datasets: [{
+              data: [netIncome, personalSpending, saved],
+              backgroundColor: ["#00c896", "#ff4d6d", "#2dd4bf"],
+              borderRadius: 8
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 600, easing: "easeOutCubic" },
+            scales: {
+              x: {
+                ticks: { color: "#8f90ae" },
+                grid: { display: false }
+              },
+              y: {
+                ticks: { color: "#8f90ae", callback: (v) => `£${v}` },
+                grid: { color: "rgba(180,190,220,0.12)" }
+              }
+            },
+            plugins: {
+              legend: { display: false },
+              barValueLabelsPlugin: { enabled: true },
+              tooltip: {
+                backgroundColor: "#131325",
+                borderColor: "#2a2a40",
+                borderWidth: 1,
+                titleColor: "#f0f0f5",
+                bodyColor: "#f0f0f5",
+                callbacks: {
+                  label(ctx) { return `${ctx.label}: ${formatCurrency(ctx.parsed.y)}`; }
+                }
+              }
+            }
+          }
+        });
+      });
+    }
+
+    function renderCategoryUi() {
+      const sel = document.getElementById("spendingCategory");
+      sel.innerHTML = state.data.categories.map((c) => `<option>${c}</option>`).join("");
+      const list = document.getElementById("categoryList");
+      list.innerHTML = state.data.categories.map((c) => `
+        <span class="cat-chip">${c}<button type="button" class="chip-x" data-del-cat="${escapeAttr(c)}">×</button></span>
+      `).join("");
+      list.querySelectorAll("[data-del-cat]").forEach((btn) => {
+        btn.onclick = () => {
+          const cat = btn.dataset.delCat;
+          state.data.categories = state.data.categories.filter((x) => x !== cat);
+          state.data.spendingEntries = state.data.spendingEntries.map((e) => e.category === cat ? { ...e, category: "Other" } : e);
+          setLastAction({
+            kind: "edit",
+            description: "category removed",
+            revert() {
+              if (!state.data.categories.includes(cat)) state.data.categories.push(cat);
+            },
+            apply() {
+              state.data.categories = state.data.categories.filter((x) => x !== cat);
+              state.data.spendingEntries = state.data.spendingEntries.map((e) => e.category === cat ? { ...e, category: "Other" } : e);
+            }
+          });
+          save();
+          renderAll();
+          showToast("Removed category");
+        };
+      });
+    }
+
+    function setupSpendingForm() {
+      document.getElementById("spendingForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const date = val("spendingDate");
+        const category = val("spendingCategory");
+        const description = val("spendingDescription");
+        const amount = Number(document.getElementById("spendingAmount").value || 0);
+        if (!date || !category || !amount) return;
+        const entry = {
+          id: uid(),
+          date,
+          category,
+          description,
+          amount,
+          taxYear: ukTaxYearLabel(new Date(`${date}T00:00:00`)),
+          month: dateToTaxMonth(date)
+        };
+        state.data.spendingEntries.push(entry);
+        setLastAction({
+          kind: "add",
+          description: "spending entry added",
+          remove() { state.data.spendingEntries = state.data.spendingEntries.filter((x) => x.id !== entry.id); },
+          restore() {
+            if (!state.data.spendingEntries.some((x) => x.id === entry.id)) state.data.spendingEntries.push(entry);
+          }
+        });
+        save();
+        e.target.reset();
+        document.getElementById("spendingDate").valueAsDate = new Date();
+        renderAll();
+        showToast("Saved spending entry");
+      });
+    }
+
+    function startSpendingEdit(entry) {
+      state.ui.editingSpendingId = entry.id;
+      state.ui.editingSpendingDraft = { ...entry };
+      renderAll();
+    }
+
+    function cancelSpendingEdit() {
+      state.ui.editingSpendingId = null;
+      state.ui.editingSpendingDraft = null;
+      renderAll();
+    }
+
+    function saveSpendingEdit() {
+      const id = state.ui.editingSpendingId;
+      const idx = state.data.spendingEntries.findIndex((e) => e.id === id);
+      if (idx < 0) return;
+      const oldVal = { ...state.data.spendingEntries[idx] };
+      const draft = { ...state.ui.editingSpendingDraft };
+      draft.taxYear = ukTaxYearLabel(new Date(`${draft.date}T00:00:00`));
+      draft.month = dateToTaxMonth(draft.date);
+      state.data.spendingEntries[idx] = draft;
+      setLastAction({
+        kind: "edit",
+        description: "spending entry edited",
+        revert() {
+          const j = state.data.spendingEntries.findIndex((e) => e.id === id);
+          if (j >= 0) state.data.spendingEntries[j] = oldVal;
+        },
+        apply() {
+          const j = state.data.spendingEntries.findIndex((e) => e.id === id);
+          if (j >= 0) state.data.spendingEntries[j] = draft;
+        }
+      });
+      save();
+      state.ui.editingSpendingId = null;
+      state.ui.editingSpendingDraft = null;
+      renderAll();
+      showToast("Updated spending entry");
+    }
+
+    function deleteSpending(entry) {
+      state.data.spendingEntries = state.data.spendingEntries.filter((e) => e.id !== entry.id);
+      setLastAction({
+        kind: "delete",
+        description: "spending entry deleted",
+        restore() {
+          if (!state.data.spendingEntries.some((x) => x.id === entry.id)) state.data.spendingEntries.push(entry);
+        },
+        remove() { state.data.spendingEntries = state.data.spendingEntries.filter((x) => x.id !== entry.id); }
+      });
+      save();
+      renderAll();
+      showToast("Deleted spending entry");
+    }
+
+    function renderSpendingTabs() {
+      const tabs = document.getElementById("spendingTabs");
+      tabs.innerHTML = MONTHS_FULL.map((month) => `<button class="tab ${state.ui.spendingMonth === month ? "active" : ""}" data-tab-month="${month}">${month}</button>`).join("");
+      tabs.querySelectorAll("[data-tab-month]").forEach((b) => {
+        b.onclick = () => {
+          state.ui.spendingMonth = b.dataset.tabMonth;
+          renderSpendingPage();
+        };
+      });
+    }
+
+    function renderSpendingPage() {
+      renderSpendingTabs();
+      const entries = state.data.spendingEntries.filter((e) => e.taxYear === state.ui.taxYear && e.month === state.ui.spendingMonth);
+      const tbody = document.getElementById("spendingTbody");
+      tbody.innerHTML = entries.length ? entries.map((e) => {
+        const edit = state.ui.editingSpendingId === e.id;
+        if (edit) {
+          const d = state.ui.editingSpendingDraft;
+          return `
+            <tr>
+              <td><input type="date" data-edit-spending="date" value="${d.date}" /></td>
+              <td>
+                <select data-edit-spending="category">
+                  ${state.data.categories.map((c) => `<option ${d.category === c ? "selected" : ""}>${c}</option>`).join("")}
+                </select>
+              </td>
+              <td><input data-edit-spending="description" value="${escapeHtml(d.description || "")}" /></td>
+              <td><input type="number" step="0.01" data-edit-spending="amount" value="${Number(d.amount)}" /></td>
+              <td>
+                <button class="btn" data-sp-save>Save</button>
+                <button class="btn btn-danger" data-sp-cancel>Cancel</button>
+              </td>
+            </tr>
+          `;
+        }
+        return `
+          <tr>
+            <td>${e.date}</td>
+            <td><span class="badge badge-spending" style="border-color:${getCategoryColor(e.category)}55;">${e.category}</span></td>
+            <td>${escapeHtml(e.description || "-")}</td>
+            <td class="money-spending">${formatCurrency(e.amount)}</td>
+            <td>
+              <button class="btn" data-sp-edit="${e.id}">Edit</button>
+              <button class="btn btn-danger" data-sp-del="${e.id}">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join("") : "<tr><td colspan='5' style='color:var(--text-muted);'>No entries for this month.</td></tr>";
+
+      tbody.querySelectorAll("[data-sp-edit]").forEach((b) => {
+        const e = state.data.spendingEntries.find((x) => x.id === b.dataset.spEdit);
+        b.onclick = () => startSpendingEdit(e);
+      });
+      tbody.querySelectorAll("[data-sp-del]").forEach((b) => {
+        const e = state.data.spendingEntries.find((x) => x.id === b.dataset.spDel);
+        b.onclick = () => deleteSpending(e);
+      });
+      const saveBtn = tbody.querySelector("[data-sp-save]");
+      if (saveBtn) {
+        tbody.querySelectorAll("[data-edit-spending]").forEach((input) => {
+          input.oninput = () => {
+            const k = input.dataset.editSpending;
+            state.ui.editingSpendingDraft[k] = k === "amount" ? Number(input.value || 0) : input.value;
+          };
+        });
+        saveBtn.onclick = saveSpendingEdit;
+        tbody.querySelector("[data-sp-cancel]").onclick = cancelSpendingEdit;
+      }
+
+      const monthTotal = entries.reduce((s, e) => s + Number(e.amount || 0), 0);
+      document.getElementById("spendingMonthTotal").textContent = formatCurrency(monthTotal);
+
+      const split = {};
+      entries.forEach((e) => { split[e.category] = (split[e.category] || 0) + Number(e.amount || 0); });
+      const labels = Object.keys(split);
+      const values = labels.map((k) => split[k]);
+      const total = values.reduce((a, b) => a + b, 0);
+      if (state.charts.spendingDonut) state.charts.spendingDonut.destroy();
+      state.charts.spendingDonut = new Chart(document.getElementById("spendingDonut"), donutConfig(labels, values, formatCurrency(total), getSpendingCategoryColor));
+      renderLegend("spendingLegend", labels, values, getSpendingCategoryColor);
+
+      renderStatementGrid();
+    }
+
+    function renderStatementGrid() {
+      const grid = document.getElementById("statementGrid");
+      grid.innerHTML = state.data.statements.length ? state.data.statements.map((f) => `
+        <div class="file-card">
+          <div class="thumb" data-open-st="${f.id}">
+            ${f.mime.includes("image") ? `<img src="${f.base64}" alt="" />` : "<div class='pdf'>PDF</div>"}
+          </div>
+          <div style="font-size:13px;font-weight:500;">${escapeHtml(f.name)}</div>
+          <div style="font-size:12px;color:var(--text-muted);">${f.date}</div>
+          <button class="btn btn-danger" data-del-st="${f.id}">Delete</button>
+        </div>
+      `).join("") : "<div style='color:var(--text-muted);font-size:13px;'>No bank statements uploaded yet.</div>";
+      grid.querySelectorAll("[data-open-st]").forEach((b) => {
+        b.onclick = () => {
+          const f = state.data.statements.find((x) => x.id === b.dataset.openSt);
+          if (f) window.open(f.base64, "_blank");
+        };
+      });
+      grid.querySelectorAll("[data-del-st]").forEach((b) => {
+        b.onclick = () => {
+          const f = state.data.statements.find((x) => x.id === b.dataset.delSt);
+          state.data.statements = state.data.statements.filter((x) => x.id !== f.id);
+          setLastAction({
+            kind: "delete",
+            description: "bank statement deleted",
+            restore() {
+              if (!state.data.statements.some((x) => x.id === f.id)) state.data.statements.push(f);
+            },
+            remove() { state.data.statements = state.data.statements.filter((x) => x.id !== f.id); }
+          });
+          save();
+          renderSpendingPage();
+          showToast("Deleted statement");
+        };
+      });
+    }
+
+    async function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+    }
+
+    function setupDropZone(zoneId, inputId, onFile) {
+      const zone = document.getElementById(zoneId);
+      const input = document.getElementById(inputId);
+      zone.addEventListener("click", () => input.click());
+      input.addEventListener("change", () => {
+        if (input.files && input.files[0]) onFile(input.files[0]);
+        input.value = "";
+      });
+      ["dragenter", "dragover"].forEach((ev) => zone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        zone.classList.add("dragover");
+      }));
+      ["dragleave", "drop"].forEach((ev) => zone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        zone.classList.remove("dragover");
+      }));
+      zone.addEventListener("drop", (e) => {
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) onFile(file);
+      });
+    }
+
+    function renderInvoices() {
+      const grid = document.getElementById("invoiceGrid");
+      const toggleBtn = document.getElementById("toggleInvoicePaye");
+      if (toggleBtn) {
+        toggleBtn.textContent = state.ui.showInvoicePayeRecords ? "Hide PAYE records" : "Show PAYE records";
+      }
+
+      const invoiceCards = state.data.invoices.map((inv) => `
+        <div class="file-card">
+          <div class="thumb" data-open-inv="${inv.id}">
+            ${inv.mime.includes("image") ? `<img src="${inv.base64}" alt="" />` : "<div class='pdf'>PDF</div>"}
+          </div>
+          <div style="font-weight:500;font-size:13px;">${escapeHtml(inv.invoiceName)}</div>
+          <div style="font-size:12px;color:var(--text-muted);">Client: ${escapeHtml(inv.clientName)}</div>
+          <div style="font-size:14px;">${formatCurrency(inv.amount)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:12px;color:var(--text-muted);">${inv.date}</span>
+            <span class="status ${inv.status.toLowerCase()}">${inv.status}</span>
+          </div>
+          <button class="btn btn-danger" data-del-inv="${inv.id}">Delete</button>
+        </div>
+      `).join("");
+
+      const payeCards = state.ui.showInvoicePayeRecords
+        ? state.data.payeEntries.map((p) => `
+          <div class="file-card">
+            <div class="thumb" style="cursor:default;">
+              <div class="pdf">PAYE</div>
+            </div>
+            <div style="font-weight:500;font-size:13px;">${escapeHtml(p.employer)}</div>
+            <div style="font-size:12px;color:var(--text-muted);">Month: ${p.month} (${p.taxYear})</div>
+            <div style="font-size:13px;">Gross: ${formatCurrency(p.gross)}</div>
+            <div style="font-size:12px;color:var(--text-muted);">Tax deducted: ${formatCurrency(p.taxDeducted)}</div>
+            <div style="font-size:12px;color:var(--text-muted);">NI deducted: ${formatCurrency(p.niDeducted)}</div>
+            <button class="btn" data-go-income type="button">Edit on Income page</button>
+          </div>
+        `).join("")
+        : "";
+
+      grid.innerHTML = (invoiceCards || payeCards)
+        ? `${invoiceCards}${payeCards}`
+        : "<div style='color:var(--text-muted);font-size:13px;'>No invoices uploaded yet.</div>";
+
+      grid.querySelectorAll("[data-open-inv]").forEach((b) => {
+        b.onclick = () => {
+          const inv = state.data.invoices.find((x) => x.id === b.dataset.openInv);
+          if (inv) window.open(inv.base64, "_blank");
+        };
+      });
+      grid.querySelectorAll("[data-del-inv]").forEach((b) => {
+        b.onclick = () => {
+          const inv = state.data.invoices.find((x) => x.id === b.dataset.delInv);
+          state.data.invoices = state.data.invoices.filter((x) => x.id !== inv.id);
+          setLastAction({
+            kind: "delete",
+            description: "invoice deleted",
+            restore() {
+              if (!state.data.invoices.some((x) => x.id === inv.id)) state.data.invoices.push(inv);
+            },
+            remove() { state.data.invoices = state.data.invoices.filter((x) => x.id !== inv.id); }
+          });
+          save();
+          renderInvoices();
+          showToast("Deleted invoice");
+        };
+      });
+      grid.querySelectorAll("[data-go-income]").forEach((b) => {
+        b.onclick = () => navigateToPage("income");
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function escapeAttr(s) {
+      return escapeHtml(s).replaceAll("'", "&#39;");
+    }
+
+    function renderAll() {
+      renderNav();
+      renderDashboard();
+      renderIncomePage();
+      renderOverview();
+      renderCategoryUi();
+      renderSpendingPage();
+      renderInvoices();
+    }
+
+    function init() {
+      load();
+      initUiDefaults();
+      renderNav();
+      document.getElementById("toggleSpendingBreakdown").onclick = () => {
+        state.ui.showSpendingBreakdown = !state.ui.showSpendingBreakdown;
+        renderDashboard();
+      };
+
+      renderIncomeForm();
+      setupIncomeSubmit();
+      document.getElementById("incomeTaxYear").value = state.ui.taxYear;
+      document.getElementById("incomeMonth").value = state.ui.incomeMonth;
+
+      document.getElementById("toggleManageCategories").onclick = () => {
+        document.getElementById("categoryPanel").classList.toggle("open");
+      };
+
+      document.getElementById("addCategoryBtn").onclick = () => {
+        const v = val("newCategoryInput");
+        if (!v) return;
+        if (state.data.categories.includes(v)) return;
+        state.data.categories.push(v);
+        setLastAction({
+          kind: "add",
+          description: "category added",
+          remove() { state.data.categories = state.data.categories.filter((x) => x !== v); },
+          restore() {
+            if (!state.data.categories.includes(v)) state.data.categories.push(v);
+          }
+        });
+        save();
+        document.getElementById("newCategoryInput").value = "";
+        renderCategoryUi();
+        showToast("Added category");
+      };
+
+      setupSpendingForm();
+      document.getElementById("spendingDate").valueAsDate = new Date();
+
+      setupDropZone("statementDropZone", "statementFileInput", async (file) => {
+        const base64 = await fileToBase64(file);
+        const item = { id: uid(), name: file.name, mime: file.type || "application/octet-stream", base64, date: new Date().toISOString().slice(0, 10) };
+        state.data.statements.push(item);
+        setLastAction({
+          kind: "add",
+          description: "bank statement added",
+          remove() { state.data.statements = state.data.statements.filter((x) => x.id !== item.id); },
+          restore() {
+            if (!state.data.statements.some((x) => x.id === item.id)) state.data.statements.push(item);
+          }
+        });
+        save();
+        renderStatementGrid();
+        showToast("Uploaded bank statement");
+      });
+
+      setupDropZone("invoiceDropZone", "invoiceFileInput", async (file) => {
+        const base64 = await fileToBase64(file);
+        state.pendingInvoiceFile = {
+          id: uid(),
+          name: file.name,
+          mime: file.type || "application/octet-stream",
+          base64
+        };
+        document.getElementById("invoiceMetaCard").style.display = "block";
+      });
+
+      document.getElementById("invoiceMetaForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!state.pendingInvoiceFile) return;
+        const inv = {
+          ...state.pendingInvoiceFile,
+          invoiceName: val("invoiceName"),
+          clientName: val("invoiceClient"),
+          amount: Number(document.getElementById("invoiceAmount").value || 0),
+          date: val("invoiceDate"),
+          status: val("invoiceStatus")
+        };
+        state.data.invoices.push(inv);
+        state.pendingInvoiceFile = null;
+        setLastAction({
+          kind: "add",
+          description: "invoice added",
+          remove() { state.data.invoices = state.data.invoices.filter((x) => x.id !== inv.id); },
+          restore() {
+            if (!state.data.invoices.some((x) => x.id === inv.id)) state.data.invoices.push(inv);
+          }
+        });
+        save();
+        e.target.reset();
+        document.getElementById("invoiceMetaCard").style.display = "none";
+        renderInvoices();
+        showToast("Saved invoice");
+      });
+      document.getElementById("invoiceDate").valueAsDate = new Date();
+
+      renderAll();
+    }
+
+    init();
+  </script>
+</body>
+</html>
