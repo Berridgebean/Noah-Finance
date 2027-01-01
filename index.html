@@ -753,6 +753,173 @@
       transform: translateY(0);
     }
 
+    .backup-box {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 0.5px solid var(--card-border);
+    }
+
+    .save-warning {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      z-index: 90;
+      max-width: 760px;
+      margin: 0 auto;
+      background: #3a0f1b;
+      border: 2px solid var(--spending);
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 14px;
+      line-height: 1.45;
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .save-warning[hidden] {
+      display: none;
+    }
+
+    .save-warning strong {
+      display: block;
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+
+    .save-warning-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(4, 4, 10, 0.82);
+      overflow-y: auto;
+      padding: 24px 12px 120px;
+    }
+
+    .overlay[hidden] {
+      display: none;
+    }
+
+    .overlay-panel {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 0.5px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .overlay-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .overlay-head h2 {
+      margin: 0;
+      font-size: 20px;
+      overflow-wrap: anywhere;
+    }
+
+    .receipt-sums {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px 16px;
+      font-size: 14px;
+      border: 0.5px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .receipt-sums span:nth-child(even) {
+      text-align: right;
+    }
+
+    .receipt-card {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      border: 0.5px solid var(--card-border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-top: 10px;
+    }
+
+    .receipt-card.unconfirmed {
+      border-color: var(--expense);
+    }
+
+    .receipt-thumb {
+      width: 72px;
+      height: 92px;
+      flex-shrink: 0;
+      padding: 0;
+      border: 0.5px solid var(--card-border);
+      border-radius: 8px;
+      background: #131325;
+      color: var(--text-muted);
+      font-size: 11px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .receipt-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .receipt-body {
+      flex: 1;
+      min-width: 0;
+      display: grid;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .receipt-body label {
+      color: var(--text-muted);
+    }
+
+    .receipt-body input {
+      font-size: 16px;
+      margin-top: 4px;
+    }
+
+    .receipt-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .receipt-viewer {
+      z-index: 85;
+      text-align: center;
+      cursor: zoom-out;
+    }
+
+    .receipt-viewer img {
+      max-width: 100%;
+    }
+
+    body.has-save-warning {
+      padding-bottom: 220px;
+    }
+
+    body.has-save-warning .toast-wrap {
+      top: 24px;
+      bottom: auto;
+    }
+
     @media (max-width: 1100px) {
       .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .split-60-40 { grid-template-columns: 1fr; }
@@ -776,6 +943,11 @@
     <aside class="sidebar">
       <div class="logo">Noah's Finance</div>
       <div id="nav"></div>
+      <div class="backup-box">
+        <button class="nav-item" type="button" id="exportBackupBtn"><svg viewBox="0 0 24 24"><path d="M11 3h2v9l3-3 1.4 1.4L12 15.8l-5.4-5.4L8 9l3 3V3zM4 18h16v2H4z"/></svg><span>Export backup</span></button>
+        <button class="nav-item" type="button" id="importBackupBtn"><svg viewBox="0 0 24 24"><path d="M11 16h2V7l3 3 1.4-1.4L12 3.2 6.6 8.6 8 10l3-3v9zM4 18h16v2H4z"/></svg><span>Import backup</span></button>
+        <input type="file" id="importBackupInput" accept=".json,application/json" hidden />
+      </div>
     </aside>
 
     <main class="main">
@@ -1019,11 +1191,51 @@
     </main>
   </div>
 
+  <div class="overlay" id="receiptOverlay" role="dialog" aria-modal="true" aria-labelledby="receiptTitle" hidden>
+    <div class="overlay-panel">
+      <div class="overlay-head">
+        <h2 id="receiptTitle"></h2>
+        <button class="btn" type="button" id="receiptClose">Close</button>
+      </div>
+      <div class="receipt-sums" id="receiptSums"></div>
+      <label class="upload-zone">
+        <input type="file" id="receiptInput" accept="image/*" multiple hidden />
+        Add receipt photos
+      </label>
+      <div id="receiptPending"></div>
+      <div id="receiptList"></div>
+    </div>
+  </div>
+
+  <div class="overlay receipt-viewer" id="receiptViewer" role="dialog" aria-modal="true" aria-label="Receipt photo" hidden>
+    <p><button class="btn" type="button">Close photo</button></p>
+    <img id="receiptViewerImg" alt="Receipt" />
+  </div>
+
+  <div class="overlay" id="backupReady" role="dialog" aria-modal="true" aria-labelledby="backupReadyTitle" hidden>
+    <div class="overlay-panel">
+      <h2 id="backupReadyTitle" style="margin:0 0 14px;">Your backup is ready</h2>
+      <button class="btn btn-teal" type="button" id="backupReadySave">Save backup file</button>
+      <button class="btn" type="button" id="backupReadyCancel" style="width:100%;margin-top:8px;">Cancel</button>
+    </div>
+  </div>
+
+  <div class="save-warning" id="saveWarning" role="alert" hidden>
+    <strong id="saveWarningTitle"></strong>
+    <span id="saveWarningText"></span>
+    <div class="save-warning-actions">
+      <button class="btn" type="button" id="saveWarningExport">Export backup now</button>
+      <button class="btn" type="button" id="saveWarningRetry">Try saving again</button>
+    </div>
+  </div>
+
   <div class="toast-wrap"><div class="toast" id="toast"></div></div>
 
   <script>
     const STORE_KEY = "noahs-finance-v2";
     const PAYE_STORAGE_KEY = "paye_entries";
+    const PHOTO_DB = "noahs-finance-receipts";
+    const BACKUP_APP = "noahs-finance";
     const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
     const MONTHS_FULL = ["April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March"];
     const INCOME_SOURCES = [
@@ -1103,6 +1315,8 @@
       },
       pendingInvoiceFile: null,
       pendingToastTimeout: null,
+      failedSaves: new Map(),
+      loadFailed: false,
       undoStack: [],
       redoStack: []
     };
@@ -1176,12 +1390,222 @@
       return MONTHS_FULL[idx];
     }
 
+    // Every save goes through here so a failure is always shown to the user.
+    function writeStorage(key, value) {
+      try {
+        // If saved data could not be read at startup, never overwrite it with a blank app.
+        if (state.loadFailed) throw new Error("Saved data could not be read, so saving is paused");
+        localStorage.setItem(key, JSON.stringify(value));
+        state.failedSaves.delete(key);
+      } catch (err) {
+        console.error(err);
+        state.failedSaves.set(key, err);
+      }
+      renderSaveWarning();
+      return !state.failedSaves.has(key);
+    }
+
     function save() {
-      localStorage.setItem(STORE_KEY, JSON.stringify(state.data));
+      return writeStorage(STORE_KEY, state.data);
     }
 
     function savePayeEntries() {
-      localStorage.setItem(PAYE_STORAGE_KEY, JSON.stringify(state.data.payeEntries));
+      return writeStorage(PAYE_STORAGE_KEY, state.data.payeEntries);
+    }
+
+    function isStorageFull(err) {
+      return Boolean(err) && (err.name === "QuotaExceededError" || err.code === 22);
+    }
+
+    function renderSaveWarning() {
+      const failed = state.failedSaves.size > 0;
+      const visible = failed || state.loadFailed;
+      document.getElementById("saveWarning").hidden = !visible;
+      document.body.classList.toggle("has-save-warning", visible);
+      if (!visible) return;
+      const title = document.getElementById("saveWarningTitle");
+      const text = document.getElementById("saveWarningText");
+      document.getElementById("saveWarningExport").hidden = state.loadFailed;
+      document.getElementById("saveWarningRetry").hidden = state.loadFailed;
+      if (state.loadFailed) {
+        title.textContent = "Your saved data could not be opened";
+        text.textContent = "The app has left it untouched and will not save anything new. Close and reopen the app. If this keeps happening, use Import backup to restore your latest backup.";
+        return;
+      }
+      const full = [...state.failedSaves.values()].some(isStorageFull);
+      title.textContent = "Your latest changes are NOT saved";
+      text.textContent = `${full ? "This app's storage is full." : "This device refused to save the data."} The changes will be lost if you close or reload the app. Export a backup now${full ? ", then delete an invoice or bank statement file to free up space" : ", then try saving again"}.`;
+    }
+
+    function backupCounts(data) {
+      const n = (list, one, many) => `${list.length} ${list.length === 1 ? one : many}`;
+      return [
+        n(data.incomeEntries, "income entry", "income entries"),
+        n(data.payeEntries, "PAYE entry", "PAYE entries"),
+        n(data.spendingEntries, "spending entry", "spending entries"),
+        n(data.invoices, "invoice", "invoices"),
+        n(data.statements, "bank statement", "bank statements"),
+        n(allReceiptIds(data), "project receipt", "project receipts")
+      ].join("\n");
+    }
+
+    async function exportBackup() {
+      if (state.loadFailed) {
+        alert("Your saved data could not be opened, so there is nothing safe to export.");
+        return;
+      }
+      const now = new Date();
+      const pad = (v) => String(v).padStart(2, "0");
+      const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+      const name = `noahs-finance-backup-${stamp}.json`;
+      try {
+        // Uses the data in memory, so it includes changes that failed to save.
+        const ids = allReceiptIds(state.data);
+        const receiptPhotos = {};
+        for (const id of ids) {
+          try {
+            const image = await getPhoto(id);
+            if (image) receiptPhotos[id] = image;
+          } catch (err) {
+            console.error(err);
+          }
+        }
+        const missing = ids.filter((id) => !receiptPhotos[id]).length;
+        if (missing) alert(`${missing} receipt photo${missing === 1 ? "" : "s"} could not be found on this device, so the backup will have the amount but not the photo.`);
+        const json = JSON.stringify({ app: BACKUP_APP, version: 2, exportedAt: now.toISOString(), data: state.data, receiptPhotos });
+        const file = new File([json], name, { type: "application/json" });
+        // iPhone/iPad web apps handle the share sheet ("Save to Files") better than downloads.
+        if (navigator.maxTouchPoints > 1 && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await shareBackup(file);
+        } else {
+          downloadBackup(file);
+        }
+      } catch (err) {
+        console.error(err);
+        alert("The backup could not be created. Nothing in the app has changed.");
+      }
+    }
+
+    async function shareBackup(file, retried = false) {
+      try {
+        await navigator.share({ files: [file] });
+        showToast("Backup exported", true);
+      } catch (err) {
+        if (err.name === "AbortError") {
+          showToast("Export cancelled", true);
+        } else if (err.name === "NotAllowedError" && !retried) {
+          // Gathering photos took too long for the first tap to count, so ask for another.
+          const ready = document.getElementById("backupReady");
+          ready.hidden = false;
+          document.getElementById("backupReadySave").onclick = () => {
+            ready.hidden = true;
+            shareBackup(file, true);
+          };
+          document.getElementById("backupReadyCancel").onclick = () => { ready.hidden = true; };
+        } else {
+          console.error(err);
+          downloadBackup(file);
+        }
+      }
+    }
+
+    function downloadBackup(file) {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showToast("Backup sent to your downloads", true);
+    }
+
+    function readBackup(text) {
+      let backup;
+      try {
+        backup = JSON.parse(text);
+      } catch (err) {
+        throw new Error("This file is damaged or is not a backup file.");
+      }
+      if (!backup || backup.app !== BACKUP_APP || !backup.data) throw new Error("This is not a Noah's Finance backup file.");
+      if (backup.version !== 1 && backup.version !== 2) throw new Error("This backup was made by a different version of the app.");
+      const data = backup.data;
+      const isRecord = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
+      const isFile = (x) => typeof x.base64 === "string" && typeof x.mime === "string";
+      const listsOk = ["incomeEntries", "payeEntries", "spendingEntries", "invoices", "statements"]
+        .every((key) => Array.isArray(data[key]) && data[key].every(isRecord));
+      if (!listsOk
+        || !Array.isArray(data.categories) || !data.categories.every((c) => typeof c === "string")
+        || !data.statements.every(isFile)
+        || !data.invoices.every((x) => isFile(x) && typeof x.status === "string")) {
+        throw new Error("This backup is incomplete or damaged.");
+      }
+      // Version 1 backups were made before receipts existed.
+      const photos = backup.version === 1 ? {} : backup.receiptPhotos;
+      const receiptsOk = data.incomeEntries.every((entry) => entry.receipts === undefined || (Array.isArray(entry.receipts)
+        && entry.receipts.every((x) => isRecord(x) && typeof x.id === "string" && Number.isFinite(x.amount))));
+      if (!receiptsOk || !isRecord(photos)
+        || !Object.values(photos).every((x) => typeof x === "string" && x.startsWith("data:image/"))) {
+        throw new Error("This backup is incomplete or damaged.");
+      }
+      return { data, photos, exportedAt: backup.exportedAt };
+    }
+
+    // Replaces both storage keys, or puts the old contents back if either write fails.
+    function replaceStoredData(data) {
+      const oldValues = [STORE_KEY, PAYE_STORAGE_KEY].map((key) => [key, localStorage.getItem(key)]);
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify(data));
+        localStorage.setItem(PAYE_STORAGE_KEY, JSON.stringify(data.payeEntries));
+      } catch (err) {
+        oldValues.forEach(([key]) => localStorage.removeItem(key));
+        oldValues.forEach(([key, value]) => { if (value !== null) localStorage.setItem(key, value); });
+        throw err;
+      }
+    }
+
+    async function importBackup(file) {
+      try {
+        const { data, photos, exportedAt } = readBackup(await file.text());
+        const made = new Date(exportedAt);
+        const madeText = Number.isNaN(made.getTime()) ? "" : ` from ${made.toLocaleString("en-GB")}`;
+        const current = state.loadFailed ? "data that could not be opened" : backupCounts(state.data);
+        const ok = confirm(`Replace everything in the app with the backup${madeText}?\n\nBACKUP CONTAINS:\n${backupCounts(data)}\n\nTHIS WILL REPLACE:\n${current}`);
+        if (!ok) return;
+        if (Object.keys(photos).length) await putPhotos(photos);
+        replaceStoredData(data);
+      } catch (err) {
+        console.error(err);
+        alert(`Import failed. Your existing data has not been changed.\n\n${isStorageFull(err) ? "The backup is too big for this app's storage." : err.message}`);
+        return;
+      }
+
+      const before = state.data;
+      const wasUnreadable = state.loadFailed;
+      state.data = { ...before };
+      state.loadFailed = false;
+      state.failedSaves.clear();
+      load();
+      const after = state.data;
+      if (wasUnreadable) {
+        state.undoStack = [];
+        state.redoStack = [];
+      } else {
+        setLastAction({
+          kind: "edit",
+          description: "backup import",
+          revert() { state.data = before; },
+          apply() { state.data = after; }
+        });
+      }
+      ["Income", "Paye", "Spending"].forEach((k) => {
+        state.ui[`editing${k}Id`] = null;
+        state.ui[`editing${k}Draft`] = null;
+      });
+      renderSaveWarning();
+      renderAll();
+      showToast("Backup imported");
     }
 
     function normalizeIncomeSource(source) {
@@ -1206,8 +1630,7 @@
     function load() {
       try {
         const raw = localStorage.getItem(STORE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
+        const parsed = raw ? JSON.parse(raw) : {};
         let didMigrate = false;
         state.data.incomeEntries = Array.isArray(parsed.incomeEntries) ? parsed.incomeEntries.map((entry) => {
           const normalizedSource = normalizeIncomeSource(entry.source);
@@ -1231,6 +1654,8 @@
         if (didMigrate) save();
       } catch (err) {
         console.error(err);
+        state.loadFailed = true;
+        renderSaveWarning();
       }
     }
 
@@ -1252,9 +1677,10 @@
       state.redoStack = [];
     }
 
-    function showToast(text) {
+    function showToast(text, always = false) {
       const t = document.getElementById("toast");
-      t.textContent = text;
+      const unsaved = state.failedSaves.size > 0 && !always;
+      t.textContent = unsaved ? "Not saved. See the warning below." : text;
       t.classList.add("show");
       if (state.pendingToastTimeout) clearTimeout(state.pendingToastTimeout);
       state.pendingToastTimeout = setTimeout(() => t.classList.remove("show"), 2500);
@@ -1635,8 +2061,9 @@
           <div class="field"><label>Project name</label><input id="incProjectName" type="text" required /></div>
           <div class="form-grid">
             <div class="field"><label>Gross budget £</label><input id="incGross" type="number" min="0" step="0.01" required /></div>
-            <div class="field"><label>Project expenses £</label><input id="incExp" type="number" min="0" step="0.01" required /></div>
+            <div class="field"><label>Expenses without a receipt £ (optional)</label><input id="incExp" type="number" min="0" step="0.01" /></div>
           </div>
+          <div class="note" style="margin-bottom:12px;">Not been paid yet? Enter 0 for now and edit it later. Once the project is saved, use its Receipts button in the list below to add photos.</div>
           ${liveCalcField("Net income: £0.00")}
         `;
         bindIncomeLive(() => setLiveCalc(`Net income: ${formatCurrency((num("incGross") - num("incExp")))}`, "var(--income)"), ["incGross", "incExp"]);
@@ -1645,8 +2072,9 @@
           <div class="field"><label>Project name</label><input id="incProjectName" type="text" required /></div>
           <div class="form-grid">
             <div class="field"><label>Gross project income £</label><input id="incGross" type="number" min="0" step="0.01" required /></div>
-            <div class="field"><label>Project expenses £</label><input id="incExp" type="number" min="0" step="0.01" required /></div>
+            <div class="field"><label>Expenses without a receipt £ (optional)</label><input id="incExp" type="number" min="0" step="0.01" /></div>
           </div>
+          <div class="note" style="margin-bottom:12px;">Not been paid yet? Enter 0 for now and edit it later. Once the project is saved, use its Receipts button in the list below to add photos.</div>
           ${liveCalcField("Your 50% share: £0.00", "var(--teal)")}
         `;
         bindIncomeLive(() => setLiveCalc(`Your 50% share: ${formatCurrency((num("incGross") - num("incExp")) / 2)}`, "var(--teal)"), ["incGross", "incExp"]);
@@ -1764,6 +2192,9 @@
         });
         save();
         e.target.reset();
+        // reset() puts these back to their first option, so restore what was chosen.
+        document.getElementById("incomeTaxYear").value = state.ui.taxYear;
+        document.getElementById("incomeMonth").value = state.ui.incomeMonth;
         document.getElementById("incomeDynamic").innerHTML = "";
         renderAll();
         showToast("Saved income entry");
@@ -1966,6 +2397,8 @@
     }
 
     function deleteIncomeEntry(entry) {
+      const count = receiptsOf(entry).length;
+      if (count && !confirm(`Delete "${entry.description}" and its ${count} receipt${count === 1 ? "" : "s"}?`)) return;
       state.data.incomeEntries = state.data.incomeEntries.filter((e) => e.id !== entry.id);
       setLastAction({
         kind: "delete",
@@ -1991,7 +2424,10 @@
               <td>${sourceBadge(d.source)}</td>
               <td><input data-edit-income="description" value="${escapeHtml(d.description)}" /></td>
               <td><input data-edit-income="gross" type="number" step="0.01" value="${Number(d.gross)}" /></td>
-              <td><input data-edit-income="expenses" type="number" step="0.01" value="${Number(d.expenses)}" /></td>
+              <td>
+                <input data-edit-income="expenses" type="number" step="0.01" value="${otherExpenses(d)}" />
+                ${receiptsOf(d).length ? `<div class="stat-sub">+ ${formatCurrency(receiptTotal(d))} receipts</div>` : ""}
+              </td>
               <td><input data-edit-income="taxable" type="number" step="0.01" value="${Number(d.taxable)}" /></td>
               <td>
                 <button class="btn" data-income-save>Edit Save</button>
@@ -2008,6 +2444,7 @@
             <td class="money-expense">${formatCurrency(entry.expenses)}</td>
             <td class="money-taxable">${formatCurrency(entry.taxable)}</td>
             <td>
+              ${isProject(entry) ? `<button class="btn" data-income-receipts="${entry.id}">Receipts${receiptsOf(entry).length ? ` (${receiptsOf(entry).length})` : ""}</button>` : ""}
               <button class="btn" data-income-edit="${entry.id}">Edit</button>
               <button class="btn btn-danger" data-income-delete="${entry.id}">Delete</button>
             </td>
@@ -2019,6 +2456,9 @@
         const entry = state.data.incomeEntries.find((e) => e.id === b.dataset.incomeEdit);
         b.onclick = () => startIncomeEdit(entry);
       });
+      tbody.querySelectorAll("[data-income-receipts]").forEach((b) => {
+        b.onclick = () => openReceipts(b.dataset.incomeReceipts);
+      });
       tbody.querySelectorAll("[data-income-delete]").forEach((b) => {
         const entry = state.data.incomeEntries.find((e) => e.id === b.dataset.incomeDelete);
         b.onclick = () => deleteIncomeEntry(entry);
@@ -2028,12 +2468,375 @@
         tbody.querySelectorAll("[data-edit-income]").forEach((input) => {
           input.addEventListener("input", () => {
             const k = input.dataset.editIncome;
-            state.ui.editingIncomeDraft[k] = ["gross", "expenses", "taxable"].includes(k) ? Number(input.value || 0) : input.value;
+            const draft = state.ui.editingIncomeDraft;
+            draft[k] = ["gross", "expenses", "taxable"].includes(k) ? Number(input.value || 0) : input.value;
+            if (k === "expenses") draft.expenses = toMoney(draft.expenses + receiptTotal(draft));
+            if (isProject(draft) && (k === "gross" || k === "expenses")) {
+              const original = state.data.incomeEntries.find((x) => x.id === draft.id);
+              draft.taxable = projectTaxable(original, draft.gross, draft.expenses);
+              tbody.querySelector('[data-edit-income="taxable"]').value = draft.taxable;
+            }
           });
         });
         saveBtn.onclick = saveIncomeEdit;
         tbody.querySelector("[data-income-cancel]").onclick = cancelIncomeEdit;
       }
+    }
+
+    // ---- Receipts ----
+    // Each project entry may have receipts: [{ id, amount, name, date }]. Its "expenses" is always
+    // the full total (receipts + expenses without a receipt). Photos live in IndexedDB, by receipt id.
+
+    const toMoney = (v) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
+    const isProject = (entry) => entry.source === "NoahFilms" || entry.source === "BreathingFilms Projects";
+    const receiptsOf = (entry) => entry.receipts || [];
+    const receiptTotal = (entry) => toMoney(receiptsOf(entry).reduce((sum, x) => sum + Number(x.amount || 0), 0));
+    const otherExpenses = (entry) => toMoney(Number(entry.expenses || 0) - receiptTotal(entry));
+
+    // Taxable after a change to gross/expenses. Keeps any manual adjustment made to the old figure.
+    function projectTaxable(entry, gross, expenses) {
+      const share = entry.source === "BreathingFilms Projects" ? 0.5 : 1;
+      const usual = (Number(entry.gross || 0) - Number(entry.expenses || 0)) * share;
+      const adjustment = toMoney(Number(entry.taxable || 0) - usual);
+      return toMoney((gross - expenses) * share + (Math.abs(adjustment) > 0.01 ? adjustment : 0));
+    }
+
+    let photoDbPromise = null;
+    function photoDb() {
+      if (!photoDbPromise) {
+        photoDbPromise = new Promise((resolve, reject) => {
+          const req = indexedDB.open(PHOTO_DB, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore("photos", { keyPath: "id" });
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        photoDbPromise.catch(() => { photoDbPromise = null; });
+      }
+      return photoDbPromise;
+    }
+
+    async function photoTx(mode, work) {
+      const db = await photoDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("photos", mode);
+        const req = work(tx.objectStore("photos"));
+        tx.oncomplete = () => resolve(req ? req.result : undefined);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error("Photo storage failed"));
+      });
+    }
+
+    function putPhotos(photos) {
+      const addedAt = Date.now();
+      return photoTx("readwrite", (store) => {
+        Object.entries(photos).forEach(([id, image]) => store.put({ id, image, addedAt }));
+      });
+    }
+
+    async function getPhoto(id) {
+      const row = await photoTx("readonly", (store) => store.get(id));
+      return row ? row.image : null;
+    }
+
+    function allReceiptIds(data) {
+      return data.incomeEntries.flatMap((entry) => receiptsOf(entry).map((x) => x.id));
+    }
+
+    // Deleted receipts keep their photo so Undo works; photos unused for over a day go at startup.
+    async function tidyPhotos() {
+      if (state.loadFailed || !localStorage.getItem(STORE_KEY)) return;
+      const used = new Set(allReceiptIds(state.data));
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+      await photoTx("readwrite", (store) => {
+        store.openCursor().onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (!cursor) return;
+          if (!used.has(cursor.value.id) && cursor.value.addedAt < cutoff) cursor.delete();
+          cursor.continue();
+        };
+      });
+    }
+
+    async function shrinkPhoto(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error("Not a readable photo"));
+          img.src = url;
+        });
+        const scale = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/jpeg", 0.75);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    // Text reading runs on this device. Only the reader itself is downloaded, never the photo sent.
+    let readerPromise = null;
+    function receiptReader() {
+      if (!readerPromise) {
+        readerPromise = (async () => {
+          if (!window.Tesseract) {
+            await new Promise((resolve, reject) => {
+              const script = document.createElement("script");
+              script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+              script.integrity = "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";
+              script.crossOrigin = "anonymous";
+              script.onload = resolve;
+              script.onerror = () => reject(new Error("Receipt reader could not be downloaded"));
+              document.head.appendChild(script);
+            });
+          }
+          return Tesseract.createWorker("eng");
+        })();
+        const current = readerPromise;
+        current.catch(() => { if (readerPromise === current) readerPromise = null; });
+      }
+      return readerPromise;
+    }
+
+    function stopReceiptReader() {
+      if (readerPromise) readerPromise.then((worker) => worker.terminate()).catch(() => {});
+      readerPromise = null;
+    }
+
+    function findReceiptTotal(text) {
+      const amounts = (line) => [...line.matchAll(/(?:^|[^\d.,\/])(\d{1,3}(?:,\d{3})+|\d{1,6})\s?[.,]\s?(\d{2})(?![\d\/%]|[.,]\d)/g)]
+        .map((m) => Number(`${m[1].replace(/,/g, "")}.${m[2]}`))
+        .filter((v) => v > 0);
+      const lines = text.split("\n").map((x) => x.trim()).filter(Boolean);
+      const isTotal = (line) => /\b(grand total|total|amount due|balance due|amount paid|to pay)\b/i.test(line)
+        && !/sub[\s-]?total|total (vat|tax|savings?|discount|items?)|(vat|tax|savings?|discount) total|change/i.test(line);
+      const found = [];
+      lines.forEach((line, i) => {
+        if (!isTotal(line)) return;
+        const here = amounts(line);
+        const next = here.length || !lines[i + 1] || /[a-z]{3}/i.test(lines[i + 1]) ? here : amounts(lines[i + 1]);
+        if (next.length) found.push(next[next.length - 1]);
+      });
+      if (found.length) return { amount: Math.max(...found), sure: true };
+      const rest = lines.filter((line) => !/cash|change|tendered|saving|discount/i.test(line)).flatMap(amounts);
+      return rest.length ? { amount: Math.max(...rest), sure: false } : null;
+    }
+
+    const receiptSession = { entryId: null, queue: Promise.resolve() };
+
+    function openReceipts(entryId) {
+      receiptSession.entryId = entryId;
+      receiptSession.queue = Promise.resolve();
+      document.getElementById("receiptPending").innerHTML = "";
+      document.getElementById("receiptOverlay").hidden = false;
+      document.body.style.overflow = "hidden";
+      renderReceipts();
+      document.getElementById("receiptClose").focus();
+    }
+
+    function closeReceipts() {
+      const waiting = document.getElementById("receiptPending").children.length;
+      if (waiting && !confirm(`${waiting} receipt${waiting === 1 ? " has" : "s have"} not been confirmed and will not be saved. Close anyway?`)) return;
+      receiptSession.entryId = null;
+      document.getElementById("receiptPending").innerHTML = "";
+      document.getElementById("receiptOverlay").hidden = true;
+      document.body.style.overflow = "";
+      stopReceiptReader();
+    }
+
+    function receiptEntry() {
+      return state.data.incomeEntries.find((x) => x.id === receiptSession.entryId);
+    }
+
+    function setReceipts(entryId, receipts, description) {
+      const oldVal = state.data.incomeEntries.find((x) => x.id === entryId);
+      if (!oldVal) return;
+      const newVal = { ...oldVal, receipts };
+      newVal.expenses = toMoney(otherExpenses(oldVal) + receiptTotal(newVal));
+      newVal.taxable = projectTaxable(oldVal, Number(oldVal.gross || 0), newVal.expenses);
+      const swap = (value) => {
+        state.data.incomeEntries = state.data.incomeEntries.map((x) => x.id === entryId ? value : x);
+      };
+      swap(newVal);
+      setLastAction({ kind: "edit", description, revert() { swap(oldVal); }, apply() { swap(newVal); } });
+      save();
+      renderAll();
+    }
+
+    function showPhoto(image) {
+      document.getElementById("receiptViewerImg").src = image;
+      document.getElementById("receiptViewer").hidden = false;
+      document.querySelector("#receiptViewer button").focus();
+    }
+
+    function readAmount(input) {
+      const amount = toMoney(input.value);
+      if (amount > 0) return amount;
+      alert("Enter the receipt total, for example 12.50.");
+      input.focus();
+      return null;
+    }
+
+    function renderReceipts() {
+      if (!receiptSession.entryId) return;
+      const entry = receiptEntry();
+      const list = document.getElementById("receiptList");
+      if (!entry) {
+        document.getElementById("receiptPending").innerHTML = "";
+        closeReceipts();
+        return;
+      }
+      document.getElementById("receiptTitle").textContent = `Receipts: ${entry.description || "Project"}`;
+      const share = entry.source === "BreathingFilms Projects" ? "Your 50% share" : "Net income";
+      document.getElementById("receiptSums").innerHTML = `
+        <span>Receipts (${receiptsOf(entry).length})</span><span>${formatCurrency(receiptTotal(entry))}</span>
+        <span>Expenses without a receipt</span><span>${formatCurrency(otherExpenses(entry))}</span>
+        <strong>Total project expenses</strong><span class="money-expense">${formatCurrency(entry.expenses)}</span>
+        <strong>${share}</strong><span class="money-taxable">${formatCurrency(entry.taxable)}</span>
+      `;
+      list.innerHTML = "";
+      receiptsOf(entry).forEach((receipt) => {
+        const card = document.createElement("div");
+        card.className = "receipt-card";
+        card.innerHTML = `
+          <button type="button" class="receipt-thumb" aria-label="View photo">Loading…</button>
+          <div class="receipt-body">
+            <div class="stat-sub">Added ${escapeHtml(receipt.date)}</div>
+            <label>Total £<input type="number" inputmode="decimal" min="0.01" step="0.01" value="${Number(receipt.amount)}" /></label>
+            <div class="receipt-actions"><button type="button" class="btn btn-danger">Delete</button></div>
+          </div>
+        `;
+        const thumb = card.querySelector(".receipt-thumb");
+        getPhoto(receipt.id).then((image) => {
+          if (!image) { thumb.textContent = "Photo missing"; return; }
+          const img = new Image();
+          img.alt = "";
+          img.src = image;
+          thumb.replaceChildren(img);
+          thumb.onclick = () => showPhoto(image);
+        }).catch((err) => {
+          console.error(err);
+          thumb.textContent = "Photo could not be opened";
+        });
+        const input = card.querySelector("input");
+        input.onchange = () => {
+          const amount = readAmount(input);
+          if (amount === null) { input.value = receipt.amount; return; }
+          const now = receiptsOf(receiptEntry()).map((x) => x.id === receipt.id ? { ...x, amount } : x);
+          setReceipts(entry.id, now, "receipt total changed");
+          showToast("Updated receipt");
+        };
+        card.querySelector(".btn-danger").onclick = () => {
+          if (!confirm(`Delete this ${formatCurrency(receipt.amount)} receipt?`)) return;
+          setReceipts(entry.id, receiptsOf(receiptEntry()).filter((x) => x.id !== receipt.id), "receipt deleted");
+          showToast("Deleted receipt");
+        };
+        list.appendChild(card);
+      });
+    }
+
+    async function addReceiptPhotos(files) {
+      const entryId = receiptSession.entryId;
+      for (const file of files) {
+        let image;
+        try {
+          image = await shrinkPhoto(file);
+        } catch (err) {
+          console.error(err);
+          alert(`"${file.name}" could not be opened as a photo, so it was not added.`);
+          continue;
+        }
+        if (receiptSession.entryId !== entryId) return;
+        addPendingReceipt(entryId, file.name, image);
+      }
+    }
+
+    function addPendingReceipt(entryId, name, image) {
+      const card = document.createElement("div");
+      card.className = "receipt-card unconfirmed";
+      card.innerHTML = `
+        <button type="button" class="receipt-thumb" aria-label="View photo"><img alt="" /></button>
+        <div class="receipt-body">
+          <div data-status role="status">Reading the total… the first time can take a minute.</div>
+          <label>Total £<input type="number" inputmode="decimal" min="0.01" step="0.01" /></label>
+          <div class="receipt-actions">
+            <button type="button" class="btn" data-confirm>Confirm total</button>
+            <button type="button" class="btn btn-danger" data-discard>Discard</button>
+          </div>
+        </div>
+      `;
+      card.querySelector("img").src = image;
+      card.querySelector(".receipt-thumb").onclick = () => showPhoto(image);
+      const status = card.querySelector("[data-status]");
+      const input = card.querySelector("input");
+      const confirmBtn = card.querySelector("[data-confirm]");
+      card.querySelector("[data-discard]").onclick = () => card.remove();
+      confirmBtn.onclick = async () => {
+        const amount = readAmount(input);
+        if (amount === null) return;
+        confirmBtn.disabled = true;
+        const receipt = { id: uid(), amount, name, date: new Date().toISOString().slice(0, 10) };
+        try {
+          await putPhotos({ [receipt.id]: image });
+        } catch (err) {
+          console.error(err);
+          confirmBtn.disabled = false;
+          alert(`This receipt was NOT saved. ${isStorageFull(err) ? "This device's storage for the app is full." : "The photo could not be stored on this device."}`);
+          return;
+        }
+        const entry = state.data.incomeEntries.find((x) => x.id === entryId);
+        if (!entry) return;
+        card.remove();
+        setReceipts(entryId, [...receiptsOf(entry), receipt], "receipt added");
+        showToast("Saved receipt");
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      };
+      document.getElementById("receiptPending").appendChild(card);
+
+      receiptSession.queue = receiptSession.queue.then(async () => {
+        if (!card.isConnected) return;
+        try {
+          const worker = await receiptReader();
+          if (!card.isConnected) return;
+          const result = await worker.recognize(image);
+          const found = findReceiptTotal(result.data.text);
+          if (!found) {
+            status.textContent = "No total found. Type it in.";
+            return;
+          }
+          if (!input.value) input.value = found.amount.toFixed(2);
+          status.textContent = found.sure
+            ? `Total read as ${formatCurrency(found.amount)}. Check it against the photo.`
+            : `Not sure: the best guess is ${formatCurrency(found.amount)}. Check it carefully.`;
+        } catch (err) {
+          console.error(err);
+          status.textContent = "The photo could not be read. Type the total in. (The reader needs internet the first time.)";
+        }
+      });
+    }
+
+    function setupReceipts() {
+      const input = document.getElementById("receiptInput");
+      input.onchange = () => {
+        const files = [...input.files];
+        input.value = "";
+        addReceiptPhotos(files);
+      };
+      document.getElementById("receiptClose").onclick = closeReceipts;
+      const viewer = document.getElementById("receiptViewer");
+      viewer.onclick = () => { viewer.hidden = true; };
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        if (!viewer.hidden) viewer.hidden = true;
+        else if (receiptSession.entryId) closeReceipts();
+      });
+      tidyPhotos().catch((err) => console.error(err));
     }
 
     function renderIncomePage() {
@@ -2301,7 +3104,13 @@
         });
         save();
         e.target.reset();
-        document.getElementById("spendingDate").valueAsDate = new Date();
+        // Stay on the date just used, and show the month the entry went into.
+        document.getElementById("spendingDate").value = date;
+        state.ui.spendingMonth = entry.month;
+        if (taxYears().includes(entry.taxYear)) {
+          state.ui.taxYear = entry.taxYear;
+          document.getElementById("incomeTaxYear").value = entry.taxYear;
+        }
         renderAll();
         showToast("Saved spending entry");
       });
@@ -2493,7 +3302,11 @@
       });
     }
 
-    function setupDropZone(zoneId, inputId, onFile) {
+    function setupDropZone(zoneId, inputId, handleFile) {
+      const onFile = (file) => handleFile(file).catch((err) => {
+        console.error(err);
+        alert(`"${file.name}" could not be read, so it was NOT saved.`);
+      });
       const zone = document.getElementById(zoneId);
       const input = document.getElementById(inputId);
       zone.addEventListener("click", () => input.click());
@@ -2606,12 +3419,27 @@
       renderCategoryUi();
       renderSpendingPage();
       renderInvoices();
+      renderReceipts();
     }
 
     function init() {
       load();
       initUiDefaults();
       renderNav();
+      const importInput = document.getElementById("importBackupInput");
+      document.getElementById("exportBackupBtn").onclick = exportBackup;
+      document.getElementById("saveWarningExport").onclick = exportBackup;
+      document.getElementById("importBackupBtn").onclick = () => importInput.click();
+      importInput.onchange = () => {
+        const file = importInput.files[0];
+        if (file) importBackup(file);
+        importInput.value = "";
+      };
+      document.getElementById("saveWarningRetry").onclick = () => {
+        save();
+        savePayeEntries();
+        showToast("All changes saved");
+      };
       document.getElementById("toggleSpendingBreakdown").onclick = () => {
         state.ui.showSpendingBreakdown = !state.ui.showSpendingBreakdown;
         renderDashboard();
@@ -2645,6 +3473,7 @@
         showToast("Added category");
       };
 
+      setupReceipts();
       setupSpendingForm();
       document.getElementById("spendingDate").valueAsDate = new Date();
 
